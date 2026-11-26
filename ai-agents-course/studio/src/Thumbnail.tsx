@@ -66,6 +66,14 @@ export const THUMBS: ThumbProps[] = [
     tagline: "History · summaries · SQLite",
     code: ["session tue (new) · user me", "you> What's my name?", "- #1 [profile] name is Anuj", "Your name is Anuj."],
   },
+  {
+    id: "thumb-m07",
+    module: 7,
+    lines: ["AGENTS", "THAT DON'T", "BREAK"],
+    accentLine: 1,
+    tagline: "Retries · breakers · fallbacks",
+    code: ["retry 1/3  503  wait 0.16s", "breaker OPEN -> fallback", "backup: ok  $0.000021", "spent 0.000065 of $1.00"],
+  },
 ];
 
 export const Thumbnail: React.FC<ThumbProps> = ({ module, lines, accentLine, tagline, code }) => {

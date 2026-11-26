@@ -199,6 +199,63 @@ MODULES = {
                       "python sqlite3"]},
         ],
     },
+    7: {
+        "title": "Reliable and Efficient Agents",
+        "project": "Resilient API Agent",
+        "project_dir": "resilient-agent",
+        "project_blurb": "a model client that survives rate limits and outages and keeps costs down: retries "
+                         "with backoff and jitter, a circuit breaker per provider, a fallback chain ending "
+                         "in a local model, small/large routing with escalation, a response cache, a hard "
+                         "cost budget and a trace of every attempt, set up with uv and covered by 51 "
+                         "offline tests.",
+        "prereq": "Modules 4-6 (agents, tools, memory) or equivalent Python with asyncio. No API key needed: "
+                  "every demo runs offline with scripted fake providers (not models).",
+        "style": "Every concept gets a real-life analogy, code next to its real output, a comparison or "
+                 "table, an interview corner, practice questions (answers in quiz.md) and quick checks.",
+        "closing": "Every lesson ends with quick-check questions and a recap. Lesson 10 adds the module quiz, "
+                   "an extension challenge and the documentation links.",
+        "terms": ["ai agents production", "llm rate limit 429", "exponential backoff jitter python",
+                  "circuit breaker pattern python", "llm fallback openai gemini ollama", "model routing llm",
+                  "prompt caching", "llm response cache", "context engineering", "llm cost optimization",
+                  "uv python tutorial", "resilient api client"],
+        "tags": "#AIAgents #Python #LLM #AIEngineering #Reliability",
+        "docs": "docs.astral.sh/uv · docs.python.org/3/library/asyncio.html · docs.anthropic.com · "
+                "platform.openai.com/docs · ai.google.dev/gemini-api/docs · ollama.com",
+        "parts": [
+            {"lessons": [1, 2, 3],
+             "title": "Why Agents Fail, Retries and Rate Limits",
+             "blurb": "how model API calls fail (429, 5xx, timeouts, bad requests) and why multi-step agents "
+                      "fail far more often; retries done right with exponential backoff, jitter, limits and "
+                      "timeouts; rate-limit-aware concurrency with asyncio.Semaphore and retry-after headers.",
+             "tags": ["ai agents production", "llm api errors", "http 429 rate limit", "exponential backoff",
+                      "retry with jitter python", "asyncio semaphore", "retry-after header",
+                      "python timeouts asyncio", "llm reliability", "ai engineering"]},
+            {"lessons": [4, 5, 6],
+             "title": "Circuit Breakers, Fallbacks and Model Routing",
+             "blurb": "the circuit breaker pattern (closed, open, half-open); one ModelClient interface with "
+                      "OpenAI, Gemini, Anthropic and a local Ollama model behind it, one set of errors and a "
+                      "fallback chain with structured-output checks; routing small vs large models, "
+                      "escalation on failed checks, and choosing models with your own test cases.",
+             "tags": ["circuit breaker pattern", "llm fallback", "openai gemini ollama python",
+                      "local llm ollama", "multi provider llm", "model routing", "small vs large llm",
+                      "llm cost vs quality", "structured output json", "python protocol"]},
+            {"lessons": [7, 8],
+             "title": "Caching and Context Engineering",
+             "blurb": "a response cache (stable keys, TTL, what never to cache), provider prompt caching for "
+                      "long repeated prompts, and context engineering: counting tokens, estimating cost, "
+                      "trimming tool results, ordering content and per-request budgets.",
+             "tags": ["llm caching", "prompt caching", "response cache python", "context engineering",
+                      "token counting", "llm cost optimization", "context window", "trim tool results",
+                      "llm token budget", "ai agents efficiency"]},
+            {"lessons": [9, 10],
+             "title": "Project: Resilient API Agent in Python",
+             "blurb": "the project, with uv: {project_blurb} Ends with troubleshooting, the module quiz and "
+                      "an extension challenge.",
+             "tags": ["python project", "resilient api client", "uv python", "pytest asyncio",
+                      "llm tracing logging", "llm budget", "fallback chain", "circuit breaker python",
+                      "ai agent project", "ai engineering portfolio"]},
+        ],
+    },
 }
 
 

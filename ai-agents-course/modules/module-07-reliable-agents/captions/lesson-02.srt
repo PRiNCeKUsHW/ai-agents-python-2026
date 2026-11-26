@@ -1,0 +1,596 @@
+1
+00:00:00,900 --> 00:00:04,597
+In lesson one, we saw that
+many failures are temporary.
+
+2
+00:00:04,947 --> 00:00:07,727
+So the obvious fix is: just try again.
+
+3
+00:00:08,077 --> 00:00:11,931
+But retrying badly can turn
+a small outage into a big one.
+
+4
+00:00:12,281 --> 00:00:17,728
+In this lesson you'll learn to retry
+properly, with backoff, jitter, a limit, and a
+
+5
+00:00:17,728 --> 00:00:18,253
+timeout.
+
+6
+00:00:20,053 --> 00:00:24,778
+You will be able to explain why
+immediate retries make outages worse.
+
+7
+00:00:25,378 --> 00:00:28,081
+Compute exponential backoff, with a cap.
+
+8
+00:00:28,681 --> 00:00:32,767
+Add jitter, and explain the
+thundering herd problem it solves.
+
+9
+00:00:33,367 --> 00:00:36,873
+And write a retry loop with
+an attempt limit and a timeout.
+
+10
+00:00:38,673 --> 00:00:41,294
+Imagine a customer helpline that's busy.
+
+11
+00:00:41,644 --> 00:00:47,585
+If a thousand people redial instantly,
+again and again, the line stays jammed for
+
+12
+00:00:47,585 --> 00:00:48,245
+everyone.
+
+13
+00:00:48,595 --> 00:00:54,092
+If each caller waits a little longer
+each time, and not all at exactly the same
+
+14
+00:00:54,092 --> 00:00:57,640
+moment, the line clears,
+and everyone gets through.
+
+15
+00:00:57,990 --> 00:01:00,119
+That's the whole lesson in one picture.
+
+16
+00:01:01,919 --> 00:01:03,740
+On the left, the naive version.
+
+17
+00:01:04,090 --> 00:01:09,441
+It catches every error, including
+permanent ones, and retries instantly, forever.
+
+18
+00:01:09,791 --> 00:01:15,201
+Against a rate limit, that's the worst
+possible behaviour: each retry counts against
+
+19
+00:01:15,201 --> 00:01:17,262
+your limit, so you stay blocked.
+
+20
+00:01:17,862 --> 00:01:19,644
+On the right, the shape we want.
+
+21
+00:01:19,994 --> 00:01:25,451
+Only retryable errors, a growing wait
+between attempts, and a hard limit, after
+
+22
+00:01:25,451 --> 00:01:28,836
+which we give up, or
+fall back to something else.
+
+23
+00:01:30,636 --> 00:01:33,553
+The standard pattern
+is exponential backoff.
+
+24
+00:01:33,903 --> 00:01:39,321
+Wait half a second, then one, then two,
+then four, doubling each time, but never
+
+25
+00:01:39,321 --> 00:01:41,759
+more than a cap, here eight seconds.
+
+26
+00:01:42,109 --> 00:01:46,940
+Each failure makes the client back off
+further, which gives the provider room to
+
+27
+00:01:46,940 --> 00:01:47,423
+recover.
+
+28
+00:01:49,223 --> 00:01:54,576
+The exponential function doubles the
+wait each attempt, and min with the cap stops
+
+29
+00:01:54,576 --> 00:01:55,816
+it growing forever.
+
+30
+00:01:56,416 --> 00:02:02,081
+Full jitter picks a random wait,
+anywhere between zero and the exponential value.
+
+31
+00:02:02,431 --> 00:02:04,268
+I'll explain why in a moment.
+
+32
+00:02:04,868 --> 00:02:09,499
+And we print the wait before each
+of six retries, for four strategies.
+
+33
+00:02:09,849 --> 00:02:14,549
+The random generator is seeded, so
+the numbers are the same every run.
+
+34
+00:02:16,349 --> 00:02:18,427
+Immediate retries never wait.
+
+35
+00:02:18,777 --> 00:02:21,033
+A fixed one second never adapts.
+
+36
+00:02:21,383 --> 00:02:24,263
+Exponential grows, then stays at the cap.
+
+37
+00:02:24,613 --> 00:02:29,526
+And the jittered column is random,
+but always below the exponential value.
+
+38
+00:02:31,326 --> 00:02:32,511
+So why jitter?
+
+39
+00:02:32,861 --> 00:02:34,633
+Because of the thundering herd.
+
+40
+00:02:35,233 --> 00:02:37,873
+Picture a provider
+that blips for one second.
+
+41
+00:02:38,223 --> 00:02:42,304
+A thousand of your agent's
+calls fail at exactly the same moment.
+
+42
+00:02:42,904 --> 00:02:48,615
+With plain exponential backoff, they
+all compute the same wait, so all thousand
+
+43
+00:02:48,615 --> 00:02:53,314
+retry at the same instant, then
+again together two seconds later.
+
+44
+00:02:53,664 --> 00:02:58,084
+The provider gets hit by spike
+after spike, and falls over again.
+
+45
+00:02:58,684 --> 00:03:03,972
+With jitter, every client picks a
+different random wait, so the retries are spread
+
+46
+00:03:03,972 --> 00:03:04,230
+out.
+
+47
+00:03:04,580 --> 00:03:07,699
+The load is smooth,
+and the provider recovers.
+
+48
+00:03:08,049 --> 00:03:14,027
+This is why every major cloud provider
+recommends exponential backoff with jitter.
+
+49
+00:03:15,827 --> 00:03:18,566
+First, the set of retryable status codes.
+
+50
+00:03:18,916 --> 00:03:24,157
+And a fake provider, scripted to fail
+with five oh three, then four twenty-nine,
+
+51
+00:03:24,157 --> 00:03:24,943
+then answer.
+
+52
+00:03:25,543 --> 00:03:27,689
+The loop makes at most four attempts.
+
+53
+00:03:28,039 --> 00:03:34,088
+Each call is wrapped in asyncio wait
+for, with a timeout, so a hanging call can't
+
+54
+00:03:34,088 --> 00:03:34,686
+hang us.
+
+55
+00:03:35,286 --> 00:03:37,289
+On failure, we check two things.
+
+56
+00:03:37,639 --> 00:03:43,231
+If the status isn't retryable, or this
+was the last attempt, we re-raise the error.
+
+57
+00:03:43,581 --> 00:03:44,950
+No more retries.
+
+58
+00:03:45,550 --> 00:03:49,042
+Otherwise we wait, using
+full jitter, and try again.
+
+59
+00:03:49,392 --> 00:03:52,557
+The output shows two
+short waits, then the answer.
+
+60
+00:03:52,907 --> 00:03:57,279
+The waits are tiny here,
+fractions of a second, so the demo is quick.
+
+61
+00:03:57,629 --> 00:04:00,992
+In production, start
+around half a second to a second.
+
+62
+00:04:01,592 --> 00:04:07,379
+And when the fake provider returns four
+hundred, the loop gives up after exactly one
+
+63
+00:04:07,379 --> 00:04:10,548
+try, because a bad
+request will never succeed.
+
+64
+00:04:12,348 --> 00:04:15,035
+Retries only help if each attempt ends.
+
+65
+00:04:15,385 --> 00:04:19,438
+A call that hangs forever
+never fails, so it's never retried.
+
+66
+00:04:19,788 --> 00:04:22,077
+That's why every call needs a timeout.
+
+67
+00:04:22,677 --> 00:04:27,519
+This fake call takes three seconds,
+standing in for a provider that has stopped
+
+68
+00:04:27,519 --> 00:04:28,132
+answering.
+
+69
+00:04:28,732 --> 00:04:31,404
+asyncio wait for gives it half a second.
+
+70
+00:04:31,754 --> 00:04:37,757
+When time runs out, it cancels the call
+and raises a timeout error, which our retry
+
+71
+00:04:37,757 --> 00:04:39,565
+loop treats as retryable.
+
+72
+00:04:39,915 --> 00:04:43,958
+Most SDKs also accept a
+timeout setting directly.
+
+73
+00:04:44,308 --> 00:04:45,068
+Set it.
+
+74
+00:04:45,418 --> 00:04:47,553
+The defaults are often minutes long.
+
+75
+00:04:49,353 --> 00:04:51,616
+Here are sensible starting values.
+
+76
+00:04:51,966 --> 00:04:53,968
+Three to five attempts in total.
+
+77
+00:04:54,318 --> 00:04:56,004
+More mostly adds waiting.
+
+78
+00:04:56,604 --> 00:04:59,216
+A base delay of half a second to a second.
+
+79
+00:04:59,816 --> 00:05:02,059
+A cap between eight and thirty seconds.
+
+80
+00:05:02,409 --> 00:05:05,144
+An interactive agent
+can't wait for minutes.
+
+81
+00:05:05,744 --> 00:05:11,449
+A timeout per call of thirty seconds to
+two minutes, because long answers really do
+
+82
+00:05:11,449 --> 00:05:12,137
+take time.
+
+83
+00:05:12,737 --> 00:05:16,339
+And if the provider sends a
+retry after header, respect it.
+
+84
+00:05:16,689 --> 00:05:19,555
+It knows its own limits
+better than your formula.
+
+85
+00:05:19,905 --> 00:05:21,821
+More on that in the next lesson.
+
+86
+00:05:23,621 --> 00:05:24,778
+Pause and try.
+
+87
+00:05:25,128 --> 00:05:29,175
+Script the fake provider to
+fail four times, then succeed.
+
+88
+00:05:29,525 --> 00:05:31,432
+With four attempts, what happens?
+
+89
+00:05:31,782 --> 00:05:34,673
+What's the smallest
+number of attempts that succeeds?
+
+90
+00:05:35,273 --> 00:05:36,969
+Predict first, then run it.
+
+91
+00:05:43,769 --> 00:05:44,910
+Interview corner.
+
+92
+00:05:45,260 --> 00:05:49,979
+First: what is exponential backoff
+with jitter, and why do you need both?
+
+93
+00:05:52,579 --> 00:05:57,713
+Backoff doubles the wait after each
+failure, up to a cap, giving a struggling
+
+94
+00:05:57,713 --> 00:05:58,580
+service room.
+
+95
+00:05:58,930 --> 00:06:04,571
+Jitter randomises the wait, so clients
+that failed together don't retry together.
+
+96
+00:06:04,921 --> 00:06:09,662
+The trap: backoff without jitter,
+where everyone retries in lockstep.
+
+97
+00:06:10,262 --> 00:06:12,526
+Second: why must retries have a limit?
+
+98
+00:06:15,126 --> 00:06:20,910
+Without one, a long outage turns every
+request into an endless wait and endless
+
+99
+00:06:20,910 --> 00:06:21,276
+load.
+
+100
+00:06:21,626 --> 00:06:24,317
+After the limit, fail fast or fall back.
+
+101
+00:06:24,667 --> 00:06:31,127
+The trap: retries inside retries, where
+an agent loop retries a function that itself
+
+102
+00:06:31,127 --> 00:06:33,819
+retries, and the attempts multiply.
+
+103
+00:06:34,419 --> 00:06:37,282
+Third: is it safe to retry every request?
+
+104
+00:06:39,882 --> 00:06:44,353
+Only if it's idempotent, meaning
+repeating it has no extra effect.
+
+105
+00:06:44,703 --> 00:06:46,368
+Asking a model is safe.
+
+106
+00:06:46,718 --> 00:06:51,398
+A tool that sends an email or
+charges a card might do it twice.
+
+107
+00:06:51,748 --> 00:06:56,116
+Use an idempotency key, or
+don't retry it automatically.
+
+108
+00:06:56,466 --> 00:07:00,576
+The trap: a call that
+succeeded, but timed out on the way back.
+
+109
+00:07:02,376 --> 00:07:03,482
+Practice time.
+
+110
+00:07:04,082 --> 00:07:10,039
+First: with a base of one second and a
+cap of twenty, list the maximum waits before
+
+111
+00:07:10,039 --> 00:07:11,402
+retries one to six.
+
+112
+00:07:12,002 --> 00:07:17,576
+Second: add a max total wait to the retry
+function, and stop retrying when the waits
+
+113
+00:07:17,576 --> 00:07:19,102
+so far would exceed it.
+
+114
+00:07:19,702 --> 00:07:23,446
+Third: make the retry
+function print the total time it spent.
+
+115
+00:07:24,046 --> 00:07:29,278
+And a scenario: a tool charges a
+customer's card, and the call times out.
+
+116
+00:07:29,628 --> 00:07:30,883
+Should you retry?
+
+117
+00:07:31,233 --> 00:07:32,682
+What would make it safe?
+
+118
+00:07:40,482 --> 00:07:41,341
+Quick check.
+
+119
+00:07:41,691 --> 00:07:44,225
+Why add jitter to exponential backoff?
+
+120
+00:07:50,425 --> 00:07:54,832
+So clients that failed together
+don't all retry at the same moment.
+
+121
+00:07:56,632 --> 00:07:57,811
+Second question.
+
+122
+00:07:58,161 --> 00:08:00,558
+Base half a second, cap eight seconds.
+
+123
+00:08:00,908 --> 00:08:04,329
+What's the longest possible
+wait before the sixth retry?
+
+124
+00:08:10,529 --> 00:08:11,484
+Eight seconds.
+
+125
+00:08:11,834 --> 00:08:16,479
+Half times two to the fifth is
+sixteen, but the cap limits it to eight.
+
+126
+00:08:18,279 --> 00:08:22,252
+Retry only retryable
+errors, and only a few times.
+
+127
+00:08:22,852 --> 00:08:27,330
+Exponential backoff with a cap
+gives the provider room to recover.
+
+128
+00:08:27,930 --> 00:08:30,067
+Jitter prevents the thundering herd.
+
+129
+00:08:30,667 --> 00:08:35,844
+Every call needs a timeout, and
+only idempotent calls are safe to retry.
+
+130
+00:08:36,444 --> 00:08:41,454
+Next: what to do when you need many
+calls at once, without getting rate limited.
+
+131
+00:08:43,254 --> 00:08:44,515
+That's lesson two.
+
+132
+00:08:44,865 --> 00:08:46,398
+See you in the next one.
