@@ -1,0 +1,526 @@
+1
+00:00:00,900 --> 00:00:07,292
+Agents often need many model calls at
+once: summarise fifty documents, check twenty
+
+2
+00:00:07,292 --> 00:00:10,065
+search results, or serve many users.
+
+3
+00:00:10,415 --> 00:00:12,535
+Run them one by one and it's slow.
+
+4
+00:00:12,885 --> 00:00:15,828
+Run them all at once
+and you hit the rate limit.
+
+5
+00:00:16,178 --> 00:00:18,664
+In this lesson,
+you'll find the middle path.
+
+6
+00:00:20,464 --> 00:00:25,400
+You will be able to explain the limits
+providers set, on requests and tokens per
+
+7
+00:00:25,400 --> 00:00:25,832
+minute.
+
+8
+00:00:26,432 --> 00:00:30,288
+Cap how many calls run at
+the same time, with a semaphore.
+
+9
+00:00:30,888 --> 00:00:35,694
+Read the retry after and rate
+limit headers a provider sends back.
+
+10
+00:00:36,294 --> 00:00:39,769
+And combine concurrency
+limits with retries, safely.
+
+11
+00:00:41,569 --> 00:00:43,727
+Think of a toll plaza on a highway.
+
+12
+00:00:44,077 --> 00:00:49,396
+There are only a few booths, so there's
+a limit on how many cars pass at the same
+
+13
+00:00:49,396 --> 00:00:52,221
+time, and on how
+many cars pass per minute.
+
+14
+00:00:52,571 --> 00:00:54,567
+If the plaza is full, you wait.
+
+15
+00:00:54,917 --> 00:00:58,690
+Ignore the barrier, and you get
+sent back to the end of the queue.
+
+16
+00:00:59,040 --> 00:01:03,120
+A model API's rate limit
+works exactly the same way.
+
+17
+00:01:04,920 --> 00:01:07,520
+Providers usually limit a few things.
+
+18
+00:01:07,870 --> 00:01:11,171
+Requests per minute: how
+many calls you may start.
+
+19
+00:01:11,771 --> 00:01:16,627
+Tokens per minute: how many
+input and output tokens you may use.
+
+20
+00:01:16,977 --> 00:01:21,284
+A few huge requests can hit
+this while the request limit is fine.
+
+21
+00:01:21,884 --> 00:01:26,983
+Some also limit concurrent requests,
+how many calls run at the same moment.
+
+22
+00:01:27,583 --> 00:01:30,568
+And sometimes the
+whole provider is overloaded.
+
+23
+00:01:30,918 --> 00:01:36,178
+That's not your limit at all, but the
+fix looks similar: slow down and retry later.
+
+24
+00:01:36,778 --> 00:01:40,760
+Your exact limits depend on
+your provider and your account tier.
+
+25
+00:01:41,110 --> 00:01:46,606
+They're listed in your provider's
+console and documentation, and they're also sent
+
+26
+00:01:46,606 --> 00:01:49,219
+back with every response, as we'll see.
+
+27
+00:01:51,019 --> 00:01:56,563
+In module one you learned asyncio
+gather, which runs many calls concurrently.
+
+28
+00:01:56,913 --> 00:02:01,941
+Point it at a hundred calls, and all
+hundred start in the same millisecond.
+
+29
+00:02:02,291 --> 00:02:06,820
+Most get a four twenty-nine, and
+then their retries pile up on top.
+
+30
+00:02:07,420 --> 00:02:10,958
+The fix is a semaphore:
+a counter of free slots.
+
+31
+00:02:11,308 --> 00:02:13,603
+At most five calls run at any moment.
+
+32
+00:02:13,953 --> 00:02:15,575
+The others wait their turn.
+
+33
+00:02:15,925 --> 00:02:19,476
+You keep most of the speed,
+and you stay inside the limit.
+
+34
+00:02:21,276 --> 00:02:23,504
+Each call enters async with limit.
+
+35
+00:02:23,854 --> 00:02:28,552
+If all three slots are taken, it
+waits right there until one is free.
+
+36
+00:02:29,152 --> 00:02:34,643
+Inside, we count how many calls are
+running, remember the highest number we ever
+
+37
+00:02:34,643 --> 00:02:38,074
+saw, and fake a network
+call of point two seconds.
+
+38
+00:02:38,674 --> 00:02:44,621
+One semaphore with three slots, shared by
+all ten calls, and gather starts them all.
+
+39
+00:02:45,221 --> 00:02:50,801
+The result: ten replies, in order,
+never more than three at once, and about point
+
+40
+00:02:50,801 --> 00:02:52,386
+eight seconds in total.
+
+41
+00:02:52,736 --> 00:02:55,243
+One by one would have taken two seconds.
+
+42
+00:02:55,593 --> 00:02:59,808
+Ten calls, three slots, so
+four rounds of point two seconds.
+
+43
+00:03:01,608 --> 00:03:02,764
+Pause and try.
+
+44
+00:03:03,114 --> 00:03:06,351
+Change the semaphore
+to ten slots, then to one.
+
+45
+00:03:06,701 --> 00:03:10,320
+Predict the peak and the
+total time for each, then run it.
+
+46
+00:03:10,920 --> 00:03:12,308
+Predict, then run it.
+
+47
+00:03:19,108 --> 00:03:20,901
+You don't have to guess your limits.
+
+48
+00:03:21,251 --> 00:03:23,849
+Providers send them
+back in response headers.
+
+49
+00:03:24,199 --> 00:03:30,197
+The names differ between providers, so
+check your provider's documentation, but the
+
+50
+00:03:30,197 --> 00:03:31,571
+ideas are the same.
+
+51
+00:03:32,171 --> 00:03:38,010
+Here are example headers from a four
+twenty-nine response: retry after, the request
+
+52
+00:03:38,010 --> 00:03:41,598
+limit, and how many
+requests remain in this window.
+
+53
+00:03:41,948 --> 00:03:43,055
+Zero remaining.
+
+54
+00:03:43,655 --> 00:03:48,278
+Retry after can be a number of
+seconds, or a full date and time.
+
+55
+00:03:48,628 --> 00:03:53,128
+This function handles both, and
+returns None when the header is missing.
+
+56
+00:03:53,728 --> 00:03:56,164
+So the provider asked for twelve seconds.
+
+57
+00:03:56,514 --> 00:03:58,544
+The date form works out to thirty.
+
+58
+00:03:58,894 --> 00:04:02,719
+And no header gives None, so
+we fall back to our own backoff.
+
+59
+00:04:03,069 --> 00:04:08,161
+The rule: when the provider tells you
+how long to wait, wait at least that long.
+
+60
+00:04:09,961 --> 00:04:12,038
+Here's how the pieces fit together.
+
+61
+00:04:12,638 --> 00:04:17,266
+A hundred tasks go through one
+semaphore, so at most five are in flight.
+
+62
+00:04:17,866 --> 00:04:20,187
+Each makes its call, with a timeout.
+
+63
+00:04:20,537 --> 00:04:23,945
+On success, the slot is
+released for the next task.
+
+64
+00:04:24,545 --> 00:04:30,256
+On a four twenty-nine, it waits, using
+retry after, or backoff with jitter, and
+
+65
+00:04:30,256 --> 00:04:30,835
+retries.
+
+66
+00:04:31,185 --> 00:04:37,162
+One subtle detail: the retry happens
+inside the slot, so retries never push you
+
+67
+00:04:37,162 --> 00:04:39,054
+above five calls at once.
+
+68
+00:04:40,854 --> 00:04:41,995
+Interview corner.
+
+69
+00:04:42,345 --> 00:04:47,941
+First: how do you send a thousand L L
+M requests quickly without hitting rate
+
+70
+00:04:47,941 --> 00:04:48,450
+limits?
+
+71
+00:04:51,050 --> 00:04:56,716
+Run them concurrently with asyncio, but
+cap the calls in flight with a semaphore
+
+72
+00:04:56,716 --> 00:04:58,133
+sized to your limit.
+
+73
+00:04:58,483 --> 00:05:02,787
+Retry four twenty-nines with
+backoff, jitter and retry after.
+
+74
+00:05:03,137 --> 00:05:08,367
+And for big offline jobs, use the
+provider's batch API if it has one.
+
+75
+00:05:08,717 --> 00:05:11,465
+The trap: gather on all thousand at once.
+
+76
+00:05:12,065 --> 00:05:16,359
+Second: what's the difference
+between a concurrency limit and a rate limit?
+
+77
+00:05:18,959 --> 00:05:22,544
+Concurrency is how many
+calls run at the same moment.
+
+78
+00:05:22,894 --> 00:05:26,547
+Rate is how many calls,
+or tokens, per time window.
+
+79
+00:05:26,897 --> 00:05:31,608
+Very short calls can hit the
+rate limit even with low concurrency.
+
+80
+00:05:31,958 --> 00:05:36,388
+The trap: assuming a semaphore
+alone keeps you under a per-minute limit.
+
+81
+00:05:36,988 --> 00:05:39,811
+Third: what should you do
+with a retry after header?
+
+82
+00:05:42,411 --> 00:05:43,889
+Wait at least that long.
+
+83
+00:05:44,239 --> 00:05:47,356
+It may be seconds, or an HTTP date.
+
+84
+00:05:47,706 --> 00:05:53,214
+If it's longer than your request can
+afford, fail over to another provider instead.
+
+85
+00:05:53,564 --> 00:05:56,392
+The trap: ignoring it and retrying sooner.
+
+86
+00:05:58,192 --> 00:05:59,298
+Practice time.
+
+87
+00:05:59,898 --> 00:06:04,343
+First: twenty calls of half a
+second each, with a semaphore of four.
+
+88
+00:06:04,693 --> 00:06:05,983
+How long in total?
+
+89
+00:06:06,583 --> 00:06:12,499
+Second: make retry after seconds
+handle junk values, like a negative number or
+
+90
+00:06:12,499 --> 00:06:14,016
+random text, safely.
+
+91
+00:06:14,616 --> 00:06:20,324
+Third: add a requests per minute limit,
+at most N calls started in any sixty second
+
+92
+00:06:20,324 --> 00:06:20,806
+window.
+
+93
+00:06:21,406 --> 00:06:26,851
+And a scenario: ten users each start
+an agent that makes thirty calls, and your
+
+94
+00:06:26,851 --> 00:06:29,125
+limit is fifty requests a minute.
+
+95
+00:06:29,475 --> 00:06:30,789
+Design the limits.
+
+96
+00:06:38,589 --> 00:06:39,448
+Quick check.
+
+97
+00:06:39,798 --> 00:06:43,732
+Ten calls of point two
+seconds, with a semaphore of five.
+
+98
+00:06:44,082 --> 00:06:45,608
+About how long in total?
+
+99
+00:06:51,808 --> 00:06:53,480
+About point four seconds.
+
+100
+00:06:53,830 --> 00:06:55,200
+Two rounds of five.
+
+101
+00:06:57,000 --> 00:06:58,179
+Second question.
+
+102
+00:06:58,529 --> 00:07:02,341
+A four twenty-nine
+arrives with retry after twenty.
+
+103
+00:07:02,691 --> 00:07:05,307
+Your formula says one point three seconds.
+
+104
+00:07:05,657 --> 00:07:06,723
+What do you do?
+
+105
+00:07:12,923 --> 00:07:17,087
+Wait at least twenty seconds,
+or fail over to another provider.
+
+106
+00:07:17,437 --> 00:07:19,245
+The provider's number wins.
+
+107
+00:07:21,045 --> 00:07:26,131
+Providers limit requests and tokens
+per minute, and sometimes concurrency.
+
+108
+00:07:26,731 --> 00:07:29,501
+A semaphore caps the
+number of calls in flight.
+
+109
+00:07:30,101 --> 00:07:33,334
+Read retry after and
+the rate limit headers.
+
+110
+00:07:33,684 --> 00:07:35,289
+The provider knows best.
+
+111
+00:07:35,889 --> 00:07:40,378
+And retry inside the slot,
+so retries never add extra load.
+
+112
+00:07:40,978 --> 00:07:45,146
+Next: what to do when a
+provider isn't just busy, but down.
+
+113
+00:07:45,496 --> 00:07:46,767
+Circuit breakers.
+
+114
+00:07:48,567 --> 00:07:49,852
+That's lesson three.
+
+115
+00:07:50,202 --> 00:07:51,735
+See you in the next one.

@@ -1,0 +1,562 @@
+1
+00:00:00,900 --> 00:00:04,017
+Retries are great for a
+blip that lasts a second.
+
+2
+00:00:04,367 --> 00:00:07,160
+But what if the
+provider is down for ten minutes?
+
+3
+00:00:07,510 --> 00:00:13,722
+Then every request retries four times,
+waits, fails anyway, and your users wait for
+
+4
+00:00:13,722 --> 00:00:14,321
+nothing.
+
+5
+00:00:14,671 --> 00:00:20,193
+In this lesson, we add a circuit
+breaker: a way to stop calling a service that is
+
+6
+00:00:20,193 --> 00:00:21,080
+clearly down.
+
+7
+00:00:22,880 --> 00:00:27,821
+You will be able to explain why
+retries alone fail during a long outage.
+
+8
+00:00:28,421 --> 00:00:33,664
+Describe the three states of a
+circuit breaker: closed, open, and half-open.
+
+9
+00:00:34,264 --> 00:00:38,924
+Implement one in about thirty
+lines, and drive it with a fake clock.
+
+10
+00:00:39,524 --> 00:00:42,555
+And choose a sensible
+threshold and reset time.
+
+11
+00:00:44,355 --> 00:00:47,451
+The name comes from the
+electrical breaker in your home.
+
+12
+00:00:47,801 --> 00:00:52,532
+When something shorts, the breaker
+trips and cuts the power, so nothing keeps
+
+13
+00:00:52,532 --> 00:00:53,023
+burning.
+
+14
+00:00:53,373 --> 00:00:55,383
+You don't flip it back every second.
+
+15
+00:00:55,733 --> 00:00:57,730
+You wait a bit, then try once.
+
+16
+00:00:58,080 --> 00:01:00,130
+If it trips again, you wait again.
+
+17
+00:01:00,480 --> 00:01:03,012
+If it holds, the power is back to normal.
+
+18
+00:01:04,812 --> 00:01:10,758
+With retries only, every single request
+during the outage makes four attempts, waits
+
+19
+00:01:10,758 --> 00:01:13,660
+about ten seconds, and then fails anyway.
+
+20
+00:01:14,010 --> 00:01:17,980
+That's thousands of pointless
+calls, and very slow failures.
+
+21
+00:01:18,580 --> 00:01:22,594
+With a circuit breaker, after
+a few failures the breaker opens.
+
+22
+00:01:22,944 --> 00:01:27,986
+From then on, requests skip the dead
+service instantly, and go straight to a
+
+23
+00:01:27,986 --> 00:01:30,308
+fallback, which is the next lesson.
+
+24
+00:01:30,658 --> 00:01:32,385
+Failing fast is a feature.
+
+25
+00:01:34,185 --> 00:01:36,295
+A circuit breaker has three states.
+
+26
+00:01:36,895 --> 00:01:38,219
+Closed is normal.
+
+27
+00:01:38,569 --> 00:01:42,150
+Calls go through, and the
+breaker counts failures in a row.
+
+28
+00:01:42,500 --> 00:01:44,315
+A success resets the count.
+
+29
+00:01:44,915 --> 00:01:49,607
+After a threshold of failures,
+say three in a row, the breaker opens.
+
+30
+00:01:49,957 --> 00:01:53,948
+Now calls are skipped
+instantly, without touching the service.
+
+31
+00:01:54,548 --> 00:02:00,836
+After a reset time, say thirty seconds,
+it becomes half-open, and lets exactly one
+
+32
+00:02:00,836 --> 00:02:02,293
+trial call through.
+
+33
+00:02:02,893 --> 00:02:07,286
+If the trial succeeds, the
+service is back, and the breaker closes.
+
+34
+00:02:07,636 --> 00:02:11,767
+If it fails, the breaker opens
+again for another reset period.
+
+35
+00:02:13,567 --> 00:02:15,182
+Here's a complete breaker.
+
+36
+00:02:15,532 --> 00:02:20,313
+Instead of the real clock, every
+method takes the current time as a number.
+
+37
+00:02:20,663 --> 00:02:25,413
+That makes it easy to test: we can
+jump through minutes of time instantly.
+
+38
+00:02:26,013 --> 00:02:31,330
+It stores the threshold, the reset
+time, the number of failures in a row, and the
+
+39
+00:02:31,330 --> 00:02:32,315
+time it opened.
+
+40
+00:02:32,665 --> 00:02:34,173
+None means it's closed.
+
+41
+00:02:34,773 --> 00:02:37,004
+The state isn't stored, it's computed.
+
+42
+00:02:37,354 --> 00:02:39,243
+Never opened means closed.
+
+43
+00:02:39,593 --> 00:02:42,251
+Opened long enough ago means half-open.
+
+44
+00:02:42,601 --> 00:02:43,779
+Otherwise, open.
+
+45
+00:02:44,379 --> 00:02:49,110
+Allow is a single line: every
+state except open lets a call through.
+
+46
+00:02:49,710 --> 00:02:52,368
+Record a success, and everything resets.
+
+47
+00:02:52,718 --> 00:02:55,263
+Record a failure, and the count goes up.
+
+48
+00:02:55,613 --> 00:03:00,761
+The breaker opens if this was the
+half-open trial, or if the count reached the
+
+49
+00:03:00,761 --> 00:03:01,421
+threshold.
+
+50
+00:03:02,021 --> 00:03:03,393
+Now a simulation.
+
+51
+00:03:03,743 --> 00:03:07,035
+The fake service is
+down until sixty seconds.
+
+52
+00:03:07,385 --> 00:03:13,085
+At zero, five and ten seconds, calls
+fail, and on the third failure the breaker
+
+53
+00:03:13,085 --> 00:03:13,518
+opens.
+
+54
+00:03:14,118 --> 00:03:19,656
+At fifteen and twenty five seconds, the
+breaker is open, so no call is made at all.
+
+55
+00:03:20,006 --> 00:03:22,036
+That's the time and load we save.
+
+56
+00:03:22,636 --> 00:03:27,514
+At forty seconds, the reset time has
+passed, so one trial call goes through.
+
+57
+00:03:27,864 --> 00:03:30,914
+The service is still
+down, so it opens again.
+
+58
+00:03:31,264 --> 00:03:32,720
+At forty five, skipped.
+
+59
+00:03:33,070 --> 00:03:38,886
+At seventy five, another trial, and the
+service is back, so the breaker closes, and
+
+60
+00:03:38,886 --> 00:03:40,428
+normal calls continue.
+
+61
+00:03:42,228 --> 00:03:43,384
+Pause and try.
+
+62
+00:03:43,734 --> 00:03:47,505
+Set the threshold to two
+and the reset time to twenty.
+
+63
+00:03:47,855 --> 00:03:50,844
+Write down what each line
+will say before running it.
+
+64
+00:03:51,444 --> 00:03:52,832
+Predict, then run it.
+
+65
+00:03:59,632 --> 00:04:01,128
+How do you pick the numbers?
+
+66
+00:04:01,478 --> 00:04:04,337
+A failure threshold of
+three to five in a row.
+
+67
+00:04:04,688 --> 00:04:06,796
+One would open on a single blip.
+
+68
+00:04:07,146 --> 00:04:09,423
+Fifty would react far too slowly.
+
+69
+00:04:10,023 --> 00:04:12,784
+A reset time of fifteen to sixty seconds.
+
+70
+00:04:13,134 --> 00:04:16,215
+Too short, and you're back
+to hammering a dead service.
+
+71
+00:04:16,815 --> 00:04:19,092
+And be careful what counts as a failure.
+
+72
+00:04:19,442 --> 00:04:21,580
+Server errors and timeouts, yes.
+
+73
+00:04:21,930 --> 00:04:23,311
+Four hundreds, no.
+
+74
+00:04:23,661 --> 00:04:28,095
+Those are bugs in your
+request, not signs the provider is down.
+
+75
+00:04:28,695 --> 00:04:32,305
+Finally, keep one breaker
+per provider, or per model.
+
+76
+00:04:32,655 --> 00:04:37,775
+A single global breaker would block
+everything, including the healthy fallback.
+
+77
+00:04:39,575 --> 00:04:42,381
+Retries and breakers aren't competitors.
+
+78
+00:04:42,731 --> 00:04:46,300
+Retries handle short
+blips inside one request.
+
+79
+00:04:46,650 --> 00:04:51,757
+The breaker remembers failures across
+many requests, and stops calling a service
+
+80
+00:04:51,757 --> 00:04:52,970
+that's really down.
+
+81
+00:04:53,320 --> 00:04:59,290
+In the project, every provider gets its
+own breaker, and every call inside it gets
+
+82
+00:04:59,290 --> 00:04:59,873
+retries.
+
+83
+00:05:01,673 --> 00:05:02,814
+Interview corner.
+
+84
+00:05:03,164 --> 00:05:05,882
+First: explain the
+circuit breaker pattern.
+
+85
+00:05:08,482 --> 00:05:10,317
+Wrap calls to a dependency.
+
+86
+00:05:10,667 --> 00:05:13,155
+Closed passes calls and counts failures.
+
+87
+00:05:13,505 --> 00:05:18,384
+After N failures in a row, it
+opens and fails fast without calling.
+
+88
+00:05:18,734 --> 00:05:23,036
+After a reset time it goes
+half-open and allows one trial.
+
+89
+00:05:23,386 --> 00:05:26,420
+Success closes it, failure opens it again.
+
+90
+00:05:26,770 --> 00:05:32,677
+The trap: forgetting half-open, so it
+never recovers, or recovers by sending all
+
+91
+00:05:32,677 --> 00:05:33,859
+traffic at once.
+
+92
+00:05:34,459 --> 00:05:38,323
+Second: why isn't a four
+hundred counted as a breaker failure?
+
+93
+00:05:40,923 --> 00:05:45,860
+Because four hundred means our
+request is wrong, and the service is healthy.
+
+94
+00:05:46,210 --> 00:05:51,837
+Counting it would open the breaker on a
+healthy provider because of one bad request.
+
+95
+00:05:52,187 --> 00:05:55,142
+The trap: treating
+every exception as an outage.
+
+96
+00:05:55,742 --> 00:06:00,230
+Third: how do you test a circuit
+breaker without waiting thirty seconds?
+
+97
+00:06:02,830 --> 00:06:04,155
+Inject the clock.
+
+98
+00:06:04,505 --> 00:06:09,994
+Pass the current time in, or give the
+breaker a clock object that tests control.
+
+99
+00:06:10,344 --> 00:06:12,928
+Then you can jump time forward instantly.
+
+100
+00:06:13,278 --> 00:06:16,051
+The trap: sleeping
+thirty seconds in a test.
+
+101
+00:06:17,851 --> 00:06:18,957
+Practice time.
+
+102
+00:06:19,557 --> 00:06:23,734
+First: count how many calls the
+breaker skipped, and print it at the end.
+
+103
+00:06:24,334 --> 00:06:29,408
+Second: make record ignore failures
+with a four hundred status, except four
+
+104
+00:06:29,408 --> 00:06:30,220
+twenty-nine.
+
+105
+00:06:30,820 --> 00:06:36,649
+Third: double the reset time every
+time a half-open trial fails, with a cap.
+
+106
+00:06:37,249 --> 00:06:42,695
+And a scenario: a provider is slow,
+eight seconds per answer, but never fails.
+
+107
+00:06:43,045 --> 00:06:44,404
+Will the breaker help?
+
+108
+00:06:44,754 --> 00:06:45,609
+What would?
+
+109
+00:06:53,409 --> 00:06:54,268
+Quick check.
+
+110
+00:06:54,618 --> 00:06:57,826
+The breaker is open,
+and a new request arrives.
+
+111
+00:06:58,176 --> 00:06:59,193
+What happens?
+
+112
+00:07:05,393 --> 00:07:09,726
+It fails fast, or goes to a
+fallback, without calling the service.
+
+113
+00:07:11,526 --> 00:07:12,705
+Second question.
+
+114
+00:07:13,055 --> 00:07:15,532
+In half-open, the trial call fails.
+
+115
+00:07:15,882 --> 00:07:17,152
+What's the new state?
+
+116
+00:07:23,352 --> 00:07:25,449
+Open, for another reset period.
+
+117
+00:07:27,249 --> 00:07:30,574
+Retries alone make
+long outages slow and noisy.
+
+118
+00:07:31,174 --> 00:07:37,272
+A breaker goes from closed, to open
+after N failures, to half-open after a reset
+
+119
+00:07:37,272 --> 00:07:37,653
+time.
+
+120
+00:07:38,253 --> 00:07:42,391
+One trial call decides
+whether it closes or opens again.
+
+121
+00:07:42,991 --> 00:07:46,577
+And inject the clock, so
+the breaker is easy to test.
+
+122
+00:07:47,177 --> 00:07:50,770
+An open breaker needs
+somewhere else to send requests.
+
+123
+00:07:51,120 --> 00:07:54,006
+Next lesson: fallbacks across providers.
+
+124
+00:07:55,806 --> 00:07:57,073
+That's lesson four.
+
+125
+00:07:57,423 --> 00:07:58,956
+See you in the next one.
