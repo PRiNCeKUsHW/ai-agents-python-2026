@@ -508,6 +508,12 @@ def build(module, lesson, allow_new=True):
         env.pop(name)
     env.update(GIT_CONFIG_GLOBAL=str(git_home / "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
                MODULE_DIR=str(mdir), GIT_TERMINAL_PROMPT="0")
+    # uv: the deprecated UV_NATIVE_TLS prints a warning in every recorded uv command; the
+    # equivalent UV_SYSTEM_CERTS keeps TLS through the session proxy working without it
+    if env.pop("UV_NATIVE_TLS", None) is not None:
+        env["UV_SYSTEM_CERTS"] = "1"
+    for name in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        env.pop(name, None)
     # recordings must be reproducible and never use a real key or proxy
     for name in ("TOOLKIT_CURRENCY", "TOOLKIT_PRICES_FILE", "ANTHROPIC_API_KEY",
                  "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "STUDY_MODEL",

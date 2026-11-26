@@ -7,8 +7,8 @@ from .clock import Clock
 
 
 class Tracer:
-    def __init__(self, clock: Clock, out: TextIO | None = None) -> None:
-        self.clock, self.out = clock, out or sys.stderr
+    def __init__(self, clock: Clock, out: TextIO | None = None, fmt: str = "json") -> None:
+        self.clock, self.out, self.fmt = clock, out or sys.stderr, fmt
         self.events: list[dict[str, Any]] = []
         self.trace_id = ""
         self.start = 0.0
@@ -20,4 +20,15 @@ class Tracer:
         record = {"trace": self.trace_id, "t": round(self.clock.now() - self.start, 2),
                   "event": name, **fields}
         self.events.append(record)
-        print(json.dumps(record), file=self.out)
+        if self.fmt == "json":  # one JSON object per line: easy to search and to ship to a log store
+            print(json.dumps(record), file=self.out)
+        else:  # compact text, for people reading a terminal
+            details = " ".join(f"{k}={_short(v)}" for k, v in fields.items())
+            print(f"{self.trace_id} {record['t']:5.2f}s {name:<12} {details}", file=self.out)
+
+
+def _short(value: Any) -> str:
+    """0.000021 instead of 2.1e-05, and 2 instead of 2.0."""
+    if isinstance(value, float):
+        return f"{value:.6f}".rstrip("0").rstrip(".") or "0"
+    return str(value)

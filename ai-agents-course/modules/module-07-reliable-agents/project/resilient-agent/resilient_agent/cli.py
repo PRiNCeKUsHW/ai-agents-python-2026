@@ -28,18 +28,19 @@ SCENARIOS: dict[str, tuple[dict[str, list[str]], list[Request], float]] = {
 }
 
 
-def build_client(scripts: dict[str, list[str]], budget: float, seed: int) -> ResilientClient:
+def build_client(scripts: dict[str, list[str]], budget: float, seed: int,
+                 fmt: str = "text") -> ResilientClient:
     clock = FakeClock()
     def fake(name: str, model: str) -> FakeProvider:
         return FakeProvider(name, model, scripts.get(name), clock)
     tiers: dict[str, list[ModelClient]] = {"small": [fake("primary", "small"), fake("backup", "small"), fake("local", "local")],
              "large": [fake("primary-large", "large"), fake("backup-large", "large")]}
-    return ResilientClient(tiers, clock, Tracer(clock, sys.stdout), budget_usd=budget, seed=seed)
+    return ResilientClient(tiers, clock, Tracer(clock, sys.stdout, fmt), budget_usd=budget, seed=seed)
 
 
-async def run(name: str, seed: int) -> int:
+async def run(name: str, seed: int, fmt: str = "text") -> int:
     scripts, requests, budget = SCENARIOS[name]
-    client = build_client(scripts, budget, seed)
+    client = build_client(scripts, budget, seed, fmt)
     status = 0
     for request in requests:
         try:
@@ -59,8 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("scenario", nargs="?", choices=sorted(SCENARIOS))
     demo.add_argument("--list", action="store_true", help="list the scenarios")
     demo.add_argument("--seed", type=int, default=7, help="jitter seed, for repeatable output")
+    demo.add_argument("--json", action="store_true", help="print the trace as JSON lines")
     args = parser.parse_args(argv)
     if args.list or not args.scenario:
         print("\n".join(sorted(SCENARIOS)))
         return 0
-    return asyncio.run(run(args.scenario, args.seed))
+    return asyncio.run(run(args.scenario, args.seed, "json" if args.json else "text"))

@@ -13,7 +13,12 @@ def test_every_scenario_runs(scenario, capsys):
 
 def test_outage_opens_the_breaker(capsys):
     main(["demo", "outage"])
-    assert '"reason": "circuit open"' in capsys.readouterr().out
+    assert "reason=circuit open" in capsys.readouterr().out
+
+
+def test_json_trace(capsys):
+    main(["demo", "normal", "--json"])
+    assert '"event": "cache_hit"' in capsys.readouterr().out
 
 
 def test_list(capsys):
