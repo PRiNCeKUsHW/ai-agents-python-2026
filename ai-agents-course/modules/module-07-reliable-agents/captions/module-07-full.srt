@@ -1,0 +1,5813 @@
+1
+00:00:00,900 --> 00:00:04,812
+Welcome to Module 7,
+Reliable and Efficient Agents.
+
+2
+00:00:05,162 --> 00:00:09,872
+In Part Two you built agents from
+scratch: the loop, tools, and memory.
+
+3
+00:00:10,222 --> 00:00:11,775
+They work on your laptop.
+
+4
+00:00:12,125 --> 00:00:18,337
+But in production, the model API they
+depend on will be slow, overloaded, or down,
+
+5
+00:00:18,337 --> 00:00:20,609
+sometimes several times a day.
+
+6
+00:00:20,959 --> 00:00:26,046
+This module makes your agents survive
+that, and spend less money while they do it.
+
+7
+00:00:27,846 --> 00:00:33,532
+By the end of this lesson, you will be
+able to name the ways a model API call fails
+
+8
+00:00:33,532 --> 00:00:34,422
+in real life.
+
+9
+00:00:35,022 --> 00:00:40,284
+Tell temporary failures, which are
+worth retrying, from permanent ones, which are
+
+10
+00:00:40,284 --> 00:00:40,544
+not.
+
+11
+00:00:41,144 --> 00:00:47,122
+Explain why an agent that makes many
+calls fails far more often than a single call.
+
+12
+00:00:47,722 --> 00:00:51,366
+And know the tools this
+module builds to fix all of this.
+
+13
+00:00:53,166 --> 00:00:57,037
+Think of a model API as
+a busy restaurant kitchen.
+
+14
+00:00:57,387 --> 00:00:59,162
+Most orders come out fine.
+
+15
+00:00:59,512 --> 00:01:01,546
+But sometimes the kitchen is slow.
+
+16
+00:01:01,896 --> 00:01:06,046
+Sometimes it says, too many
+orders right now, come back in a minute.
+
+17
+00:01:06,396 --> 00:01:07,961
+Sometimes it is closed.
+
+18
+00:01:08,311 --> 00:01:11,260
+And sometimes the
+problem is your order itself.
+
+19
+00:01:11,610 --> 00:01:16,829
+A good waiter handles each of these
+differently, and that is exactly what our code
+
+20
+00:01:16,829 --> 00:01:17,911
+must learn to do.
+
+21
+00:01:19,711 --> 00:01:22,228
+Here are the failures
+you will actually meet.
+
+22
+00:01:22,578 --> 00:01:24,168
+First, too many requests.
+
+23
+00:01:24,518 --> 00:01:30,192
+The provider answers with status four
+twenty-nine, often with a retry after header
+
+24
+00:01:30,192 --> 00:01:31,853
+saying how long to wait.
+
+25
+00:01:32,203 --> 00:01:33,335
+That's temporary.
+
+26
+00:01:33,935 --> 00:01:39,539
+Second, the provider is overloaded or
+broken, and returns a five hundred class
+
+27
+00:01:39,539 --> 00:01:39,970
+error.
+
+28
+00:01:40,320 --> 00:01:42,084
+Usually temporary too.
+
+29
+00:01:42,684 --> 00:01:46,974
+Third, no answer in time: a
+timeout, or a dropped connection.
+
+30
+00:01:47,324 --> 00:01:48,776
+Usually temporary.
+
+31
+00:01:49,376 --> 00:01:55,908
+And fourth, your request itself is
+wrong: a bad parameter, a missing or invalid API
+
+32
+00:01:55,908 --> 00:01:59,056
+key, or a model name that doesn't exist.
+
+33
+00:01:59,406 --> 00:02:02,949
+Sending the same request
+again can never fix these.
+
+34
+00:02:03,549 --> 00:02:09,675
+There's also a quieter failure: the call
+succeeds, but the answer is unusable, like
+
+35
+00:02:09,675 --> 00:02:10,561
+broken JSON.
+
+36
+00:02:10,911 --> 00:02:12,862
+We'll handle that in lesson six.
+
+37
+00:02:14,662 --> 00:02:16,372
+Let's see what this looks like.
+
+38
+00:02:16,722 --> 00:02:20,338
+This script calls a
+fake model API twenty times.
+
+39
+00:02:20,688 --> 00:02:26,980
+It's fake on purpose: seeded, so every
+run is identical, and it needs no API key.
+
+40
+00:02:27,580 --> 00:02:31,584
+The fake API picks an
+outcome at random, from a fixed seed.
+
+41
+00:02:31,934 --> 00:02:34,250
+Six out of ten outcomes are success.
+
+42
+00:02:34,600 --> 00:02:39,756
+The other four are a rate limit, a
+server error, a timeout, and a bad request.
+
+43
+00:02:40,106 --> 00:02:42,016
+That's a deliberately bad day.
+
+44
+00:02:42,366 --> 00:02:46,477
+Real APIs usually do much
+better, but bad days happen.
+
+45
+00:02:47,077 --> 00:02:53,753
+Like a real SDK, every failure raises an
+exception, and success returns the answer.
+
+46
+00:02:54,353 --> 00:02:57,313
+We call it twenty
+times and count each outcome.
+
+47
+00:02:57,913 --> 00:03:03,147
+The result: fourteen successes, three
+timeouts, two bad requests, and one rate
+
+48
+00:03:03,147 --> 00:03:03,549
+limit.
+
+49
+00:03:03,899 --> 00:03:05,750
+Six failures out of twenty.
+
+50
+00:03:06,100 --> 00:03:10,851
+An agent with no error handling
+would have crashed on the very first one.
+
+51
+00:03:12,651 --> 00:03:17,168
+Now here's why this matters so
+much more for agents than for chatbots.
+
+52
+00:03:17,518 --> 00:03:19,942
+A chatbot makes one call per answer.
+
+53
+00:03:20,292 --> 00:03:26,310
+An agent makes many: it plans, calls a
+tool, reads the result, and calls the model
+
+54
+00:03:26,310 --> 00:03:26,750
+again.
+
+55
+00:03:27,100 --> 00:03:29,160
+Every call is a link in a chain.
+
+56
+00:03:29,510 --> 00:03:32,088
+If any link breaks, the whole task fails.
+
+57
+00:03:33,888 --> 00:03:39,846
+If every call must succeed, the chance
+that the whole task succeeds is the per-call
+
+58
+00:03:39,846 --> 00:03:43,364
+success rate,
+multiplied by itself once per step.
+
+59
+00:03:43,964 --> 00:03:49,611
+Even at ninety nine percent per call, a
+twenty-step task only succeeds about eighty
+
+60
+00:03:49,611 --> 00:03:51,244
+two percent of the time.
+
+61
+00:03:51,594 --> 00:03:53,829
+Almost one task in five fails.
+
+62
+00:03:54,429 --> 00:03:59,893
+And at ninety percent per call, a
+twenty-step agent succeeds only twelve percent of
+
+63
+00:03:59,893 --> 00:04:00,486
+the time.
+
+64
+00:04:00,836 --> 00:04:02,739
+Almost every task fails.
+
+65
+00:04:03,089 --> 00:04:07,544
+This is the real reason
+agents feel unreliable in production.
+
+66
+00:04:07,894 --> 00:04:09,210
+Not bad prompts.
+
+67
+00:04:09,560 --> 00:04:11,803
+Small failure rates, multiplied.
+
+68
+00:04:13,603 --> 00:04:15,442
+Pause the video and try this.
+
+69
+00:04:15,792 --> 00:04:22,363
+In flaky api dot py, make a hundred
+calls instead of twenty, and change the seed to
+
+70
+00:04:22,363 --> 00:04:22,679
+one.
+
+71
+00:04:23,029 --> 00:04:25,528
+Before you run it,
+guess how many will fail.
+
+72
+00:04:25,878 --> 00:04:27,154
+Then check your guess.
+
+73
+00:04:27,754 --> 00:04:29,262
+Guess first, then run it.
+
+74
+00:04:36,062 --> 00:04:41,370
+Every error handler in this module
+starts with one question: is this failure
+
+75
+00:04:41,370 --> 00:04:42,976
+temporary or permanent?
+
+76
+00:04:43,326 --> 00:04:49,355
+Temporary failures, like rate limits,
+server errors and timeouts, may succeed if you
+
+77
+00:04:49,355 --> 00:04:50,504
+try again later.
+
+78
+00:04:51,104 --> 00:04:52,980
+Permanent failures never will.
+
+79
+00:04:53,330 --> 00:04:59,887
+A bad request, a wrong API key, or a
+model that doesn't exist will fail in exactly
+
+80
+00:04:59,887 --> 00:05:01,806
+the same way every time.
+
+81
+00:05:02,156 --> 00:05:07,645
+Retrying them only wastes time, and
+with a rate limit, it can even make things
+
+82
+00:05:07,645 --> 00:05:08,068
+worse.
+
+83
+00:05:09,868 --> 00:05:15,550
+Here is everything this module builds,
+piece by piece, and in lessons nine and ten,
+
+84
+00:05:15,550 --> 00:05:17,535
+all together, in one project.
+
+85
+00:05:18,135 --> 00:05:24,069
+A cache answers repeated questions for
+free, and a router sends easy work to a cheap
+
+86
+00:05:24,069 --> 00:05:26,612
+model and hard work to a strong one.
+
+87
+00:05:27,212 --> 00:05:32,674
+Retries with backoff survive short
+failures, and a circuit breaker stops you from
+
+88
+00:05:32,674 --> 00:05:34,966
+hammering a provider that is down.
+
+89
+00:05:35,566 --> 00:05:41,479
+A fallback chain moves to another
+provider, or to a local model, when the first one
+
+90
+00:05:41,479 --> 00:05:41,907
+fails.
+
+91
+00:05:42,507 --> 00:05:48,257
+And budgets plus context engineering
+keep the cost of every request under control.
+
+92
+00:05:48,607 --> 00:05:52,110
+Every piece is small,
+plain Python that you can test.
+
+93
+00:05:53,910 --> 00:05:55,051
+Interview corner.
+
+94
+00:05:55,401 --> 00:06:00,646
+First question: which HTTP
+errors should an L L M client retry?
+
+95
+00:06:03,246 --> 00:06:08,832
+Four twenty-nine, after waiting, five
+hundred class errors, timeouts, and connection
+
+96
+00:06:08,832 --> 00:06:09,297
+errors.
+
+97
+00:06:09,647 --> 00:06:13,655
+Not four hundred, four oh one,
+four oh three, or four oh four.
+
+98
+00:06:14,005 --> 00:06:19,735
+The trap: retrying everything, which
+hides a broken API key and burns through your
+
+99
+00:06:19,735 --> 00:06:20,504
+rate limit.
+
+100
+00:06:21,104 --> 00:06:26,643
+Second question: why do agents
+fail more often than single L L M calls?
+
+101
+00:06:29,243 --> 00:06:31,991
+Because an agent task is a chain of calls.
+
+102
+00:06:32,341 --> 00:06:37,400
+Task success is roughly the per-call
+success raised to the number of steps.
+
+103
+00:06:37,750 --> 00:06:42,625
+Ninety nine percent over twenty
+steps is only about eighty two percent.
+
+104
+00:06:42,975 --> 00:06:47,703
+The trap: blaming the prompt, when
+the real cause is compounding failures.
+
+105
+00:06:48,303 --> 00:06:52,647
+Third: what does a four twenty-nine
+mean, and what should the client do?
+
+106
+00:06:55,247 --> 00:06:58,871
+You sent too many requests
+or tokens for your rate limit.
+
+107
+00:06:59,221 --> 00:07:05,048
+Wait, using retry after when it's
+there, then retry with backoff, and reduce how
+
+108
+00:07:05,048 --> 00:07:06,723
+many calls run at once.
+
+109
+00:07:07,073 --> 00:07:12,085
+The trap: retrying immediately in a
+tight loop, which keeps you rate limited.
+
+110
+00:07:13,885 --> 00:07:14,991
+Practice time.
+
+111
+00:07:15,341 --> 00:07:17,482
+Pause the video and work through these.
+
+112
+00:07:18,082 --> 00:07:21,726
+First: classify these
+as retry or don't retry.
+
+113
+00:07:22,076 --> 00:07:27,488
+Four twenty-nine, four oh one, five oh
+three, a timeout, four oh four, and five
+
+114
+00:07:27,488 --> 00:07:28,311
+twenty-nine.
+
+115
+00:07:28,911 --> 00:07:34,570
+Second: using agent steps dot py, how
+many steps can an agent with ninety five
+
+116
+00:07:34,570 --> 00:07:39,142
+percent per-call success take,
+and still succeed half the time?
+
+117
+00:07:39,742 --> 00:07:46,239
+Third: change flaky api dot py so it also
+counts how many of the failures were worth
+
+118
+00:07:46,239 --> 00:07:46,935
+retrying.
+
+119
+00:07:47,535 --> 00:07:52,779
+And a scenario: your agent works all
+morning, then fails every request for ten
+
+120
+00:07:52,779 --> 00:07:54,460
+minutes around lunchtime.
+
+121
+00:07:54,810 --> 00:07:56,706
+List three possible causes.
+
+122
+00:08:04,506 --> 00:08:05,364
+Quick check.
+
+123
+00:08:05,714 --> 00:08:07,708
+A call fails with four oh one.
+
+124
+00:08:08,058 --> 00:08:09,446
+What should your code do?
+
+125
+00:08:15,646 --> 00:08:16,973
+Stop and report it.
+
+126
+00:08:17,323 --> 00:08:23,161
+Four oh one means the key is missing
+or invalid, and the same request will fail
+
+127
+00:08:23,161 --> 00:08:23,974
+every time.
+
+128
+00:08:25,774 --> 00:08:26,953
+Second question.
+
+129
+00:08:27,303 --> 00:08:30,405
+Each call succeeds
+ninety five percent of the time.
+
+130
+00:08:30,755 --> 00:08:33,223
+How often does a ten-step task succeed?
+
+131
+00:08:39,423 --> 00:08:40,896
+About sixty percent.
+
+132
+00:08:41,246 --> 00:08:45,291
+Point nine five to the
+power of ten is roughly point six.
+
+133
+00:08:47,091 --> 00:08:52,732
+Model calls fail with rate limits,
+server errors, timeouts, bad requests, and
+
+134
+00:08:52,732 --> 00:08:53,978
+unusable answers.
+
+135
+00:08:54,578 --> 00:08:58,188
+Retry temporary
+failures, and never permanent ones.
+
+136
+00:08:58,788 --> 00:09:04,367
+Agents chain many calls, so small
+failure rates multiply into failed tasks.
+
+137
+00:09:04,967 --> 00:09:10,422
+The fix is a toolkit: cache, route,
+retry, break the circuit, fall back, and budget.
+
+138
+00:09:11,022 --> 00:09:16,236
+In the next lesson, we write retries
+properly: exponential backoff, jitter, and
+
+139
+00:09:16,236 --> 00:09:16,830
+timeouts.
+
+140
+00:09:18,630 --> 00:09:19,844
+That's lesson one.
+
+141
+00:09:20,194 --> 00:09:21,726
+See you in the next one.
+
+142
+00:09:23,545 --> 00:09:27,242
+In lesson one, we saw that
+many failures are temporary.
+
+143
+00:09:27,592 --> 00:09:30,372
+So the obvious fix is: just try again.
+
+144
+00:09:30,722 --> 00:09:34,576
+But retrying badly can turn
+a small outage into a big one.
+
+145
+00:09:34,926 --> 00:09:40,373
+In this lesson you'll learn to retry
+properly, with backoff, jitter, a limit, and a
+
+146
+00:09:40,373 --> 00:09:40,898
+timeout.
+
+147
+00:09:42,698 --> 00:09:47,423
+You will be able to explain why
+immediate retries make outages worse.
+
+148
+00:09:48,023 --> 00:09:50,726
+Compute exponential backoff, with a cap.
+
+149
+00:09:51,326 --> 00:09:55,412
+Add jitter, and explain the
+thundering herd problem it solves.
+
+150
+00:09:56,012 --> 00:09:59,518
+And write a retry loop with
+an attempt limit and a timeout.
+
+151
+00:10:01,318 --> 00:10:03,939
+Imagine a customer helpline that's busy.
+
+152
+00:10:04,289 --> 00:10:10,230
+If a thousand people redial instantly,
+again and again, the line stays jammed for
+
+153
+00:10:10,230 --> 00:10:10,890
+everyone.
+
+154
+00:10:11,240 --> 00:10:16,737
+If each caller waits a little longer
+each time, and not all at exactly the same
+
+155
+00:10:16,737 --> 00:10:20,285
+moment, the line clears,
+and everyone gets through.
+
+156
+00:10:20,635 --> 00:10:22,764
+That's the whole lesson in one picture.
+
+157
+00:10:24,564 --> 00:10:26,385
+On the left, the naive version.
+
+158
+00:10:26,735 --> 00:10:32,086
+It catches every error, including
+permanent ones, and retries instantly, forever.
+
+159
+00:10:32,436 --> 00:10:37,846
+Against a rate limit, that's the worst
+possible behaviour: each retry counts against
+
+160
+00:10:37,846 --> 00:10:39,907
+your limit, so you stay blocked.
+
+161
+00:10:40,507 --> 00:10:42,289
+On the right, the shape we want.
+
+162
+00:10:42,639 --> 00:10:48,096
+Only retryable errors, a growing wait
+between attempts, and a hard limit, after
+
+163
+00:10:48,096 --> 00:10:51,481
+which we give up, or
+fall back to something else.
+
+164
+00:10:53,281 --> 00:10:56,198
+The standard pattern
+is exponential backoff.
+
+165
+00:10:56,548 --> 00:11:01,966
+Wait half a second, then one, then two,
+then four, doubling each time, but never
+
+166
+00:11:01,966 --> 00:11:04,404
+more than a cap, here eight seconds.
+
+167
+00:11:04,754 --> 00:11:09,585
+Each failure makes the client back off
+further, which gives the provider room to
+
+168
+00:11:09,585 --> 00:11:10,068
+recover.
+
+169
+00:11:11,868 --> 00:11:17,221
+The exponential function doubles the
+wait each attempt, and min with the cap stops
+
+170
+00:11:17,221 --> 00:11:18,461
+it growing forever.
+
+171
+00:11:19,061 --> 00:11:24,726
+Full jitter picks a random wait,
+anywhere between zero and the exponential value.
+
+172
+00:11:25,076 --> 00:11:26,913
+I'll explain why in a moment.
+
+173
+00:11:27,513 --> 00:11:32,144
+And we print the wait before each
+of six retries, for four strategies.
+
+174
+00:11:32,494 --> 00:11:37,194
+The random generator is seeded, so
+the numbers are the same every run.
+
+175
+00:11:38,994 --> 00:11:41,072
+Immediate retries never wait.
+
+176
+00:11:41,422 --> 00:11:43,678
+A fixed one second never adapts.
+
+177
+00:11:44,028 --> 00:11:46,908
+Exponential grows, then stays at the cap.
+
+178
+00:11:47,258 --> 00:11:52,171
+And the jittered column is random,
+but always below the exponential value.
+
+179
+00:11:53,971 --> 00:11:55,156
+So why jitter?
+
+180
+00:11:55,506 --> 00:11:57,278
+Because of the thundering herd.
+
+181
+00:11:57,878 --> 00:12:00,518
+Picture a provider
+that blips for one second.
+
+182
+00:12:00,868 --> 00:12:04,949
+A thousand of your agent's
+calls fail at exactly the same moment.
+
+183
+00:12:05,549 --> 00:12:11,260
+With plain exponential backoff, they
+all compute the same wait, so all thousand
+
+184
+00:12:11,260 --> 00:12:15,959
+retry at the same instant, then
+again together two seconds later.
+
+185
+00:12:16,309 --> 00:12:20,729
+The provider gets hit by spike
+after spike, and falls over again.
+
+186
+00:12:21,329 --> 00:12:26,617
+With jitter, every client picks a
+different random wait, so the retries are spread
+
+187
+00:12:26,617 --> 00:12:26,875
+out.
+
+188
+00:12:27,225 --> 00:12:30,344
+The load is smooth,
+and the provider recovers.
+
+189
+00:12:30,694 --> 00:12:36,672
+This is why every major cloud provider
+recommends exponential backoff with jitter.
+
+190
+00:12:38,472 --> 00:12:41,211
+First, the set of retryable status codes.
+
+191
+00:12:41,561 --> 00:12:46,802
+And a fake provider, scripted to fail
+with five oh three, then four twenty-nine,
+
+192
+00:12:46,802 --> 00:12:47,588
+then answer.
+
+193
+00:12:48,188 --> 00:12:50,334
+The loop makes at most four attempts.
+
+194
+00:12:50,684 --> 00:12:56,733
+Each call is wrapped in asyncio wait
+for, with a timeout, so a hanging call can't
+
+195
+00:12:56,733 --> 00:12:57,331
+hang us.
+
+196
+00:12:57,931 --> 00:12:59,934
+On failure, we check two things.
+
+197
+00:13:00,284 --> 00:13:05,876
+If the status isn't retryable, or this
+was the last attempt, we re-raise the error.
+
+198
+00:13:06,226 --> 00:13:07,595
+No more retries.
+
+199
+00:13:08,195 --> 00:13:11,687
+Otherwise we wait, using
+full jitter, and try again.
+
+200
+00:13:12,037 --> 00:13:15,202
+The output shows two
+short waits, then the answer.
+
+201
+00:13:15,552 --> 00:13:19,924
+The waits are tiny here,
+fractions of a second, so the demo is quick.
+
+202
+00:13:20,274 --> 00:13:23,637
+In production, start
+around half a second to a second.
+
+203
+00:13:24,237 --> 00:13:30,024
+And when the fake provider returns four
+hundred, the loop gives up after exactly one
+
+204
+00:13:30,024 --> 00:13:33,193
+try, because a bad
+request will never succeed.
+
+205
+00:13:34,993 --> 00:13:37,680
+Retries only help if each attempt ends.
+
+206
+00:13:38,030 --> 00:13:42,083
+A call that hangs forever
+never fails, so it's never retried.
+
+207
+00:13:42,433 --> 00:13:44,722
+That's why every call needs a timeout.
+
+208
+00:13:45,322 --> 00:13:50,164
+This fake call takes three seconds,
+standing in for a provider that has stopped
+
+209
+00:13:50,164 --> 00:13:50,777
+answering.
+
+210
+00:13:51,377 --> 00:13:54,049
+asyncio wait for gives it half a second.
+
+211
+00:13:54,399 --> 00:14:00,402
+When time runs out, it cancels the call
+and raises a timeout error, which our retry
+
+212
+00:14:00,402 --> 00:14:02,210
+loop treats as retryable.
+
+213
+00:14:02,560 --> 00:14:06,603
+Most SDKs also accept a
+timeout setting directly.
+
+214
+00:14:06,953 --> 00:14:07,713
+Set it.
+
+215
+00:14:08,063 --> 00:14:10,198
+The defaults are often minutes long.
+
+216
+00:14:11,998 --> 00:14:14,261
+Here are sensible starting values.
+
+217
+00:14:14,611 --> 00:14:16,613
+Three to five attempts in total.
+
+218
+00:14:16,963 --> 00:14:18,649
+More mostly adds waiting.
+
+219
+00:14:19,249 --> 00:14:21,861
+A base delay of half a second to a second.
+
+220
+00:14:22,461 --> 00:14:24,704
+A cap between eight and thirty seconds.
+
+221
+00:14:25,054 --> 00:14:27,789
+An interactive agent
+can't wait for minutes.
+
+222
+00:14:28,389 --> 00:14:34,094
+A timeout per call of thirty seconds to
+two minutes, because long answers really do
+
+223
+00:14:34,094 --> 00:14:34,782
+take time.
+
+224
+00:14:35,382 --> 00:14:38,984
+And if the provider sends a
+retry after header, respect it.
+
+225
+00:14:39,334 --> 00:14:42,200
+It knows its own limits
+better than your formula.
+
+226
+00:14:42,550 --> 00:14:44,466
+More on that in the next lesson.
+
+227
+00:14:46,266 --> 00:14:47,423
+Pause and try.
+
+228
+00:14:47,773 --> 00:14:51,820
+Script the fake provider to
+fail four times, then succeed.
+
+229
+00:14:52,170 --> 00:14:54,077
+With four attempts, what happens?
+
+230
+00:14:54,427 --> 00:14:57,318
+What's the smallest
+number of attempts that succeeds?
+
+231
+00:14:57,918 --> 00:14:59,614
+Predict first, then run it.
+
+232
+00:15:06,414 --> 00:15:07,555
+Interview corner.
+
+233
+00:15:07,905 --> 00:15:12,624
+First: what is exponential backoff
+with jitter, and why do you need both?
+
+234
+00:15:15,224 --> 00:15:20,358
+Backoff doubles the wait after each
+failure, up to a cap, giving a struggling
+
+235
+00:15:20,358 --> 00:15:21,225
+service room.
+
+236
+00:15:21,575 --> 00:15:27,216
+Jitter randomises the wait, so clients
+that failed together don't retry together.
+
+237
+00:15:27,566 --> 00:15:32,307
+The trap: backoff without jitter,
+where everyone retries in lockstep.
+
+238
+00:15:32,907 --> 00:15:35,171
+Second: why must retries have a limit?
+
+239
+00:15:37,771 --> 00:15:43,555
+Without one, a long outage turns every
+request into an endless wait and endless
+
+240
+00:15:43,555 --> 00:15:43,921
+load.
+
+241
+00:15:44,271 --> 00:15:46,962
+After the limit, fail fast or fall back.
+
+242
+00:15:47,312 --> 00:15:53,772
+The trap: retries inside retries, where
+an agent loop retries a function that itself
+
+243
+00:15:53,772 --> 00:15:56,464
+retries, and the attempts multiply.
+
+244
+00:15:57,064 --> 00:15:59,927
+Third: is it safe to retry every request?
+
+245
+00:16:02,527 --> 00:16:06,998
+Only if it's idempotent, meaning
+repeating it has no extra effect.
+
+246
+00:16:07,348 --> 00:16:09,013
+Asking a model is safe.
+
+247
+00:16:09,363 --> 00:16:14,043
+A tool that sends an email or
+charges a card might do it twice.
+
+248
+00:16:14,393 --> 00:16:18,761
+Use an idempotency key, or
+don't retry it automatically.
+
+249
+00:16:19,111 --> 00:16:23,221
+The trap: a call that
+succeeded, but timed out on the way back.
+
+250
+00:16:25,021 --> 00:16:26,127
+Practice time.
+
+251
+00:16:26,727 --> 00:16:32,684
+First: with a base of one second and a
+cap of twenty, list the maximum waits before
+
+252
+00:16:32,684 --> 00:16:34,047
+retries one to six.
+
+253
+00:16:34,647 --> 00:16:40,221
+Second: add a max total wait to the retry
+function, and stop retrying when the waits
+
+254
+00:16:40,221 --> 00:16:41,747
+so far would exceed it.
+
+255
+00:16:42,347 --> 00:16:46,091
+Third: make the retry
+function print the total time it spent.
+
+256
+00:16:46,691 --> 00:16:51,923
+And a scenario: a tool charges a
+customer's card, and the call times out.
+
+257
+00:16:52,273 --> 00:16:53,528
+Should you retry?
+
+258
+00:16:53,878 --> 00:16:55,327
+What would make it safe?
+
+259
+00:17:03,127 --> 00:17:03,986
+Quick check.
+
+260
+00:17:04,336 --> 00:17:06,870
+Why add jitter to exponential backoff?
+
+261
+00:17:13,070 --> 00:17:17,477
+So clients that failed together
+don't all retry at the same moment.
+
+262
+00:17:19,277 --> 00:17:20,456
+Second question.
+
+263
+00:17:20,806 --> 00:17:23,203
+Base half a second, cap eight seconds.
+
+264
+00:17:23,553 --> 00:17:26,974
+What's the longest possible
+wait before the sixth retry?
+
+265
+00:17:33,174 --> 00:17:34,129
+Eight seconds.
+
+266
+00:17:34,479 --> 00:17:39,124
+Half times two to the fifth is
+sixteen, but the cap limits it to eight.
+
+267
+00:17:40,924 --> 00:17:44,897
+Retry only retryable
+errors, and only a few times.
+
+268
+00:17:45,497 --> 00:17:49,975
+Exponential backoff with a cap
+gives the provider room to recover.
+
+269
+00:17:50,575 --> 00:17:52,712
+Jitter prevents the thundering herd.
+
+270
+00:17:53,312 --> 00:17:58,489
+Every call needs a timeout, and
+only idempotent calls are safe to retry.
+
+271
+00:17:59,089 --> 00:18:04,099
+Next: what to do when you need many
+calls at once, without getting rate limited.
+
+272
+00:18:05,899 --> 00:18:07,160
+That's lesson two.
+
+273
+00:18:07,510 --> 00:18:09,043
+See you in the next one.
+
+274
+00:18:10,862 --> 00:18:17,254
+Agents often need many model calls at
+once: summarise fifty documents, check twenty
+
+275
+00:18:17,254 --> 00:18:20,027
+search results, or serve many users.
+
+276
+00:18:20,377 --> 00:18:22,497
+Run them one by one and it's slow.
+
+277
+00:18:22,847 --> 00:18:25,790
+Run them all at once
+and you hit the rate limit.
+
+278
+00:18:26,140 --> 00:18:28,626
+In this lesson,
+you'll find the middle path.
+
+279
+00:18:30,426 --> 00:18:35,362
+You will be able to explain the limits
+providers set, on requests and tokens per
+
+280
+00:18:35,362 --> 00:18:35,794
+minute.
+
+281
+00:18:36,394 --> 00:18:40,250
+Cap how many calls run at
+the same time, with a semaphore.
+
+282
+00:18:40,850 --> 00:18:45,656
+Read the retry after and rate
+limit headers a provider sends back.
+
+283
+00:18:46,256 --> 00:18:49,731
+And combine concurrency
+limits with retries, safely.
+
+284
+00:18:51,531 --> 00:18:53,689
+Think of a toll plaza on a highway.
+
+285
+00:18:54,039 --> 00:18:59,358
+There are only a few booths, so there's
+a limit on how many cars pass at the same
+
+286
+00:18:59,358 --> 00:19:02,183
+time, and on how
+many cars pass per minute.
+
+287
+00:19:02,533 --> 00:19:04,529
+If the plaza is full, you wait.
+
+288
+00:19:04,879 --> 00:19:08,652
+Ignore the barrier, and you get
+sent back to the end of the queue.
+
+289
+00:19:09,002 --> 00:19:13,082
+A model API's rate limit
+works exactly the same way.
+
+290
+00:19:14,882 --> 00:19:17,482
+Providers usually limit a few things.
+
+291
+00:19:17,832 --> 00:19:21,133
+Requests per minute: how
+many calls you may start.
+
+292
+00:19:21,733 --> 00:19:26,589
+Tokens per minute: how many
+input and output tokens you may use.
+
+293
+00:19:26,939 --> 00:19:31,246
+A few huge requests can hit
+this while the request limit is fine.
+
+294
+00:19:31,846 --> 00:19:36,945
+Some also limit concurrent requests,
+how many calls run at the same moment.
+
+295
+00:19:37,545 --> 00:19:40,530
+And sometimes the
+whole provider is overloaded.
+
+296
+00:19:40,880 --> 00:19:46,140
+That's not your limit at all, but the
+fix looks similar: slow down and retry later.
+
+297
+00:19:46,740 --> 00:19:50,722
+Your exact limits depend on
+your provider and your account tier.
+
+298
+00:19:51,072 --> 00:19:56,568
+They're listed in your provider's
+console and documentation, and they're also sent
+
+299
+00:19:56,568 --> 00:19:59,181
+back with every response, as we'll see.
+
+300
+00:20:00,981 --> 00:20:06,525
+In module one you learned asyncio
+gather, which runs many calls concurrently.
+
+301
+00:20:06,875 --> 00:20:11,903
+Point it at a hundred calls, and all
+hundred start in the same millisecond.
+
+302
+00:20:12,253 --> 00:20:16,782
+Most get a four twenty-nine, and
+then their retries pile up on top.
+
+303
+00:20:17,382 --> 00:20:20,920
+The fix is a semaphore:
+a counter of free slots.
+
+304
+00:20:21,270 --> 00:20:23,565
+At most five calls run at any moment.
+
+305
+00:20:23,915 --> 00:20:25,537
+The others wait their turn.
+
+306
+00:20:25,887 --> 00:20:29,438
+You keep most of the speed,
+and you stay inside the limit.
+
+307
+00:20:31,238 --> 00:20:33,466
+Each call enters async with limit.
+
+308
+00:20:33,816 --> 00:20:38,514
+If all three slots are taken, it
+waits right there until one is free.
+
+309
+00:20:39,114 --> 00:20:44,605
+Inside, we count how many calls are
+running, remember the highest number we ever
+
+310
+00:20:44,605 --> 00:20:48,036
+saw, and fake a network
+call of point two seconds.
+
+311
+00:20:48,636 --> 00:20:54,583
+One semaphore with three slots, shared by
+all ten calls, and gather starts them all.
+
+312
+00:20:55,183 --> 00:21:00,763
+The result: ten replies, in order,
+never more than three at once, and about point
+
+313
+00:21:00,763 --> 00:21:02,348
+eight seconds in total.
+
+314
+00:21:02,698 --> 00:21:05,205
+One by one would have taken two seconds.
+
+315
+00:21:05,555 --> 00:21:09,770
+Ten calls, three slots, so
+four rounds of point two seconds.
+
+316
+00:21:11,570 --> 00:21:12,726
+Pause and try.
+
+317
+00:21:13,076 --> 00:21:16,313
+Change the semaphore
+to ten slots, then to one.
+
+318
+00:21:16,663 --> 00:21:20,282
+Predict the peak and the
+total time for each, then run it.
+
+319
+00:21:20,882 --> 00:21:22,270
+Predict, then run it.
+
+320
+00:21:29,070 --> 00:21:30,863
+You don't have to guess your limits.
+
+321
+00:21:31,213 --> 00:21:33,811
+Providers send them
+back in response headers.
+
+322
+00:21:34,161 --> 00:21:40,159
+The names differ between providers, so
+check your provider's documentation, but the
+
+323
+00:21:40,159 --> 00:21:41,533
+ideas are the same.
+
+324
+00:21:42,133 --> 00:21:47,972
+Here are example headers from a four
+twenty-nine response: retry after, the request
+
+325
+00:21:47,972 --> 00:21:51,560
+limit, and how many
+requests remain in this window.
+
+326
+00:21:51,910 --> 00:21:53,017
+Zero remaining.
+
+327
+00:21:53,617 --> 00:21:58,240
+Retry after can be a number of
+seconds, or a full date and time.
+
+328
+00:21:58,590 --> 00:22:03,090
+This function handles both, and
+returns None when the header is missing.
+
+329
+00:22:03,690 --> 00:22:06,126
+So the provider asked for twelve seconds.
+
+330
+00:22:06,476 --> 00:22:08,506
+The date form works out to thirty.
+
+331
+00:22:08,856 --> 00:22:12,681
+And no header gives None, so
+we fall back to our own backoff.
+
+332
+00:22:13,031 --> 00:22:18,123
+The rule: when the provider tells you
+how long to wait, wait at least that long.
+
+333
+00:22:19,923 --> 00:22:22,000
+Here's how the pieces fit together.
+
+334
+00:22:22,600 --> 00:22:27,228
+A hundred tasks go through one
+semaphore, so at most five are in flight.
+
+335
+00:22:27,828 --> 00:22:30,149
+Each makes its call, with a timeout.
+
+336
+00:22:30,499 --> 00:22:33,907
+On success, the slot is
+released for the next task.
+
+337
+00:22:34,507 --> 00:22:40,218
+On a four twenty-nine, it waits, using
+retry after, or backoff with jitter, and
+
+338
+00:22:40,218 --> 00:22:40,797
+retries.
+
+339
+00:22:41,147 --> 00:22:47,124
+One subtle detail: the retry happens
+inside the slot, so retries never push you
+
+340
+00:22:47,124 --> 00:22:49,016
+above five calls at once.
+
+341
+00:22:50,816 --> 00:22:51,957
+Interview corner.
+
+342
+00:22:52,307 --> 00:22:57,903
+First: how do you send a thousand L L
+M requests quickly without hitting rate
+
+343
+00:22:57,903 --> 00:22:58,412
+limits?
+
+344
+00:23:01,012 --> 00:23:06,678
+Run them concurrently with asyncio, but
+cap the calls in flight with a semaphore
+
+345
+00:23:06,678 --> 00:23:08,095
+sized to your limit.
+
+346
+00:23:08,445 --> 00:23:12,749
+Retry four twenty-nines with
+backoff, jitter and retry after.
+
+347
+00:23:13,099 --> 00:23:18,329
+And for big offline jobs, use the
+provider's batch API if it has one.
+
+348
+00:23:18,679 --> 00:23:21,427
+The trap: gather on all thousand at once.
+
+349
+00:23:22,027 --> 00:23:26,321
+Second: what's the difference
+between a concurrency limit and a rate limit?
+
+350
+00:23:28,921 --> 00:23:32,506
+Concurrency is how many
+calls run at the same moment.
+
+351
+00:23:32,856 --> 00:23:36,509
+Rate is how many calls,
+or tokens, per time window.
+
+352
+00:23:36,859 --> 00:23:41,570
+Very short calls can hit the
+rate limit even with low concurrency.
+
+353
+00:23:41,920 --> 00:23:46,350
+The trap: assuming a semaphore
+alone keeps you under a per-minute limit.
+
+354
+00:23:46,950 --> 00:23:49,773
+Third: what should you do
+with a retry after header?
+
+355
+00:23:52,373 --> 00:23:53,851
+Wait at least that long.
+
+356
+00:23:54,201 --> 00:23:57,318
+It may be seconds, or an HTTP date.
+
+357
+00:23:57,668 --> 00:24:03,176
+If it's longer than your request can
+afford, fail over to another provider instead.
+
+358
+00:24:03,526 --> 00:24:06,354
+The trap: ignoring it and retrying sooner.
+
+359
+00:24:08,154 --> 00:24:09,260
+Practice time.
+
+360
+00:24:09,860 --> 00:24:14,305
+First: twenty calls of half a
+second each, with a semaphore of four.
+
+361
+00:24:14,655 --> 00:24:15,945
+How long in total?
+
+362
+00:24:16,545 --> 00:24:22,461
+Second: make retry after seconds
+handle junk values, like a negative number or
+
+363
+00:24:22,461 --> 00:24:23,978
+random text, safely.
+
+364
+00:24:24,578 --> 00:24:30,286
+Third: add a requests per minute limit,
+at most N calls started in any sixty second
+
+365
+00:24:30,286 --> 00:24:30,768
+window.
+
+366
+00:24:31,368 --> 00:24:36,813
+And a scenario: ten users each start
+an agent that makes thirty calls, and your
+
+367
+00:24:36,813 --> 00:24:39,087
+limit is fifty requests a minute.
+
+368
+00:24:39,437 --> 00:24:40,751
+Design the limits.
+
+369
+00:24:48,551 --> 00:24:49,410
+Quick check.
+
+370
+00:24:49,760 --> 00:24:53,694
+Ten calls of point two
+seconds, with a semaphore of five.
+
+371
+00:24:54,044 --> 00:24:55,570
+About how long in total?
+
+372
+00:25:01,770 --> 00:25:03,442
+About point four seconds.
+
+373
+00:25:03,792 --> 00:25:05,162
+Two rounds of five.
+
+374
+00:25:06,962 --> 00:25:08,141
+Second question.
+
+375
+00:25:08,491 --> 00:25:12,303
+A four twenty-nine
+arrives with retry after twenty.
+
+376
+00:25:12,653 --> 00:25:15,269
+Your formula says one point three seconds.
+
+377
+00:25:15,619 --> 00:25:16,685
+What do you do?
+
+378
+00:25:22,885 --> 00:25:27,049
+Wait at least twenty seconds,
+or fail over to another provider.
+
+379
+00:25:27,399 --> 00:25:29,207
+The provider's number wins.
+
+380
+00:25:31,007 --> 00:25:36,093
+Providers limit requests and tokens
+per minute, and sometimes concurrency.
+
+381
+00:25:36,693 --> 00:25:39,463
+A semaphore caps the
+number of calls in flight.
+
+382
+00:25:40,063 --> 00:25:43,296
+Read retry after and
+the rate limit headers.
+
+383
+00:25:43,646 --> 00:25:45,251
+The provider knows best.
+
+384
+00:25:45,851 --> 00:25:50,340
+And retry inside the slot,
+so retries never add extra load.
+
+385
+00:25:50,940 --> 00:25:55,108
+Next: what to do when a
+provider isn't just busy, but down.
+
+386
+00:25:55,458 --> 00:25:56,729
+Circuit breakers.
+
+387
+00:25:58,529 --> 00:25:59,814
+That's lesson three.
+
+388
+00:26:00,164 --> 00:26:01,697
+See you in the next one.
+
+389
+00:26:03,502 --> 00:26:06,619
+Retries are great for a
+blip that lasts a second.
+
+390
+00:26:06,969 --> 00:26:09,762
+But what if the
+provider is down for ten minutes?
+
+391
+00:26:10,112 --> 00:26:16,324
+Then every request retries four times,
+waits, fails anyway, and your users wait for
+
+392
+00:26:16,324 --> 00:26:16,923
+nothing.
+
+393
+00:26:17,273 --> 00:26:22,795
+In this lesson, we add a circuit
+breaker: a way to stop calling a service that is
+
+394
+00:26:22,795 --> 00:26:23,682
+clearly down.
+
+395
+00:26:25,482 --> 00:26:30,423
+You will be able to explain why
+retries alone fail during a long outage.
+
+396
+00:26:31,023 --> 00:26:36,266
+Describe the three states of a
+circuit breaker: closed, open, and half-open.
+
+397
+00:26:36,866 --> 00:26:41,526
+Implement one in about thirty
+lines, and drive it with a fake clock.
+
+398
+00:26:42,126 --> 00:26:45,157
+And choose a sensible
+threshold and reset time.
+
+399
+00:26:46,957 --> 00:26:50,053
+The name comes from the
+electrical breaker in your home.
+
+400
+00:26:50,403 --> 00:26:55,134
+When something shorts, the breaker
+trips and cuts the power, so nothing keeps
+
+401
+00:26:55,134 --> 00:26:55,625
+burning.
+
+402
+00:26:55,975 --> 00:26:57,985
+You don't flip it back every second.
+
+403
+00:26:58,335 --> 00:27:00,332
+You wait a bit, then try once.
+
+404
+00:27:00,682 --> 00:27:02,732
+If it trips again, you wait again.
+
+405
+00:27:03,082 --> 00:27:05,614
+If it holds, the power is back to normal.
+
+406
+00:27:07,414 --> 00:27:13,360
+With retries only, every single request
+during the outage makes four attempts, waits
+
+407
+00:27:13,360 --> 00:27:16,262
+about ten seconds, and then fails anyway.
+
+408
+00:27:16,612 --> 00:27:20,582
+That's thousands of pointless
+calls, and very slow failures.
+
+409
+00:27:21,182 --> 00:27:25,196
+With a circuit breaker, after
+a few failures the breaker opens.
+
+410
+00:27:25,546 --> 00:27:30,588
+From then on, requests skip the dead
+service instantly, and go straight to a
+
+411
+00:27:30,588 --> 00:27:32,910
+fallback, which is the next lesson.
+
+412
+00:27:33,260 --> 00:27:34,987
+Failing fast is a feature.
+
+413
+00:27:36,787 --> 00:27:38,897
+A circuit breaker has three states.
+
+414
+00:27:39,497 --> 00:27:40,821
+Closed is normal.
+
+415
+00:27:41,171 --> 00:27:44,752
+Calls go through, and the
+breaker counts failures in a row.
+
+416
+00:27:45,102 --> 00:27:46,917
+A success resets the count.
+
+417
+00:27:47,517 --> 00:27:52,209
+After a threshold of failures,
+say three in a row, the breaker opens.
+
+418
+00:27:52,559 --> 00:27:56,550
+Now calls are skipped
+instantly, without touching the service.
+
+419
+00:27:57,150 --> 00:28:03,438
+After a reset time, say thirty seconds,
+it becomes half-open, and lets exactly one
+
+420
+00:28:03,438 --> 00:28:04,895
+trial call through.
+
+421
+00:28:05,495 --> 00:28:09,888
+If the trial succeeds, the
+service is back, and the breaker closes.
+
+422
+00:28:10,238 --> 00:28:14,369
+If it fails, the breaker opens
+again for another reset period.
+
+423
+00:28:16,169 --> 00:28:17,784
+Here's a complete breaker.
+
+424
+00:28:18,134 --> 00:28:22,915
+Instead of the real clock, every
+method takes the current time as a number.
+
+425
+00:28:23,265 --> 00:28:28,015
+That makes it easy to test: we can
+jump through minutes of time instantly.
+
+426
+00:28:28,615 --> 00:28:33,932
+It stores the threshold, the reset
+time, the number of failures in a row, and the
+
+427
+00:28:33,932 --> 00:28:34,917
+time it opened.
+
+428
+00:28:35,267 --> 00:28:36,775
+None means it's closed.
+
+429
+00:28:37,375 --> 00:28:39,606
+The state isn't stored, it's computed.
+
+430
+00:28:39,956 --> 00:28:41,845
+Never opened means closed.
+
+431
+00:28:42,195 --> 00:28:44,853
+Opened long enough ago means half-open.
+
+432
+00:28:45,203 --> 00:28:46,381
+Otherwise, open.
+
+433
+00:28:46,981 --> 00:28:51,712
+Allow is a single line: every
+state except open lets a call through.
+
+434
+00:28:52,312 --> 00:28:54,970
+Record a success, and everything resets.
+
+435
+00:28:55,320 --> 00:28:57,865
+Record a failure, and the count goes up.
+
+436
+00:28:58,215 --> 00:29:03,363
+The breaker opens if this was the
+half-open trial, or if the count reached the
+
+437
+00:29:03,363 --> 00:29:04,023
+threshold.
+
+438
+00:29:04,623 --> 00:29:05,995
+Now a simulation.
+
+439
+00:29:06,345 --> 00:29:09,637
+The fake service is
+down until sixty seconds.
+
+440
+00:29:09,987 --> 00:29:15,687
+At zero, five and ten seconds, calls
+fail, and on the third failure the breaker
+
+441
+00:29:15,687 --> 00:29:16,120
+opens.
+
+442
+00:29:16,720 --> 00:29:22,258
+At fifteen and twenty five seconds, the
+breaker is open, so no call is made at all.
+
+443
+00:29:22,608 --> 00:29:24,638
+That's the time and load we save.
+
+444
+00:29:25,238 --> 00:29:30,116
+At forty seconds, the reset time has
+passed, so one trial call goes through.
+
+445
+00:29:30,466 --> 00:29:33,516
+The service is still
+down, so it opens again.
+
+446
+00:29:33,866 --> 00:29:35,322
+At forty five, skipped.
+
+447
+00:29:35,672 --> 00:29:41,488
+At seventy five, another trial, and the
+service is back, so the breaker closes, and
+
+448
+00:29:41,488 --> 00:29:43,030
+normal calls continue.
+
+449
+00:29:44,830 --> 00:29:45,986
+Pause and try.
+
+450
+00:29:46,336 --> 00:29:50,107
+Set the threshold to two
+and the reset time to twenty.
+
+451
+00:29:50,457 --> 00:29:53,446
+Write down what each line
+will say before running it.
+
+452
+00:29:54,046 --> 00:29:55,434
+Predict, then run it.
+
+453
+00:30:02,234 --> 00:30:03,730
+How do you pick the numbers?
+
+454
+00:30:04,080 --> 00:30:06,939
+A failure threshold of
+three to five in a row.
+
+455
+00:30:07,290 --> 00:30:09,398
+One would open on a single blip.
+
+456
+00:30:09,748 --> 00:30:12,025
+Fifty would react far too slowly.
+
+457
+00:30:12,625 --> 00:30:15,386
+A reset time of fifteen to sixty seconds.
+
+458
+00:30:15,736 --> 00:30:18,817
+Too short, and you're back
+to hammering a dead service.
+
+459
+00:30:19,417 --> 00:30:21,694
+And be careful what counts as a failure.
+
+460
+00:30:22,044 --> 00:30:24,182
+Server errors and timeouts, yes.
+
+461
+00:30:24,532 --> 00:30:25,913
+Four hundreds, no.
+
+462
+00:30:26,263 --> 00:30:30,697
+Those are bugs in your
+request, not signs the provider is down.
+
+463
+00:30:31,297 --> 00:30:34,907
+Finally, keep one breaker
+per provider, or per model.
+
+464
+00:30:35,257 --> 00:30:40,377
+A single global breaker would block
+everything, including the healthy fallback.
+
+465
+00:30:42,177 --> 00:30:44,983
+Retries and breakers aren't competitors.
+
+466
+00:30:45,333 --> 00:30:48,902
+Retries handle short
+blips inside one request.
+
+467
+00:30:49,252 --> 00:30:54,359
+The breaker remembers failures across
+many requests, and stops calling a service
+
+468
+00:30:54,359 --> 00:30:55,572
+that's really down.
+
+469
+00:30:55,922 --> 00:31:01,892
+In the project, every provider gets its
+own breaker, and every call inside it gets
+
+470
+00:31:01,892 --> 00:31:02,475
+retries.
+
+471
+00:31:04,275 --> 00:31:05,416
+Interview corner.
+
+472
+00:31:05,766 --> 00:31:08,484
+First: explain the
+circuit breaker pattern.
+
+473
+00:31:11,084 --> 00:31:12,919
+Wrap calls to a dependency.
+
+474
+00:31:13,269 --> 00:31:15,757
+Closed passes calls and counts failures.
+
+475
+00:31:16,107 --> 00:31:20,986
+After N failures in a row, it
+opens and fails fast without calling.
+
+476
+00:31:21,336 --> 00:31:25,638
+After a reset time it goes
+half-open and allows one trial.
+
+477
+00:31:25,988 --> 00:31:29,022
+Success closes it, failure opens it again.
+
+478
+00:31:29,372 --> 00:31:35,279
+The trap: forgetting half-open, so it
+never recovers, or recovers by sending all
+
+479
+00:31:35,279 --> 00:31:36,461
+traffic at once.
+
+480
+00:31:37,061 --> 00:31:40,925
+Second: why isn't a four
+hundred counted as a breaker failure?
+
+481
+00:31:43,525 --> 00:31:48,462
+Because four hundred means our
+request is wrong, and the service is healthy.
+
+482
+00:31:48,812 --> 00:31:54,439
+Counting it would open the breaker on a
+healthy provider because of one bad request.
+
+483
+00:31:54,789 --> 00:31:57,744
+The trap: treating
+every exception as an outage.
+
+484
+00:31:58,344 --> 00:32:02,832
+Third: how do you test a circuit
+breaker without waiting thirty seconds?
+
+485
+00:32:05,432 --> 00:32:06,757
+Inject the clock.
+
+486
+00:32:07,107 --> 00:32:12,596
+Pass the current time in, or give the
+breaker a clock object that tests control.
+
+487
+00:32:12,946 --> 00:32:15,530
+Then you can jump time forward instantly.
+
+488
+00:32:15,880 --> 00:32:18,653
+The trap: sleeping
+thirty seconds in a test.
+
+489
+00:32:20,453 --> 00:32:21,559
+Practice time.
+
+490
+00:32:22,159 --> 00:32:26,336
+First: count how many calls the
+breaker skipped, and print it at the end.
+
+491
+00:32:26,936 --> 00:32:32,010
+Second: make record ignore failures
+with a four hundred status, except four
+
+492
+00:32:32,010 --> 00:32:32,822
+twenty-nine.
+
+493
+00:32:33,422 --> 00:32:39,251
+Third: double the reset time every
+time a half-open trial fails, with a cap.
+
+494
+00:32:39,851 --> 00:32:45,297
+And a scenario: a provider is slow,
+eight seconds per answer, but never fails.
+
+495
+00:32:45,647 --> 00:32:47,006
+Will the breaker help?
+
+496
+00:32:47,356 --> 00:32:48,211
+What would?
+
+497
+00:32:56,011 --> 00:32:56,870
+Quick check.
+
+498
+00:32:57,220 --> 00:33:00,428
+The breaker is open,
+and a new request arrives.
+
+499
+00:33:00,778 --> 00:33:01,795
+What happens?
+
+500
+00:33:07,995 --> 00:33:12,328
+It fails fast, or goes to a
+fallback, without calling the service.
+
+501
+00:33:14,128 --> 00:33:15,307
+Second question.
+
+502
+00:33:15,657 --> 00:33:18,134
+In half-open, the trial call fails.
+
+503
+00:33:18,484 --> 00:33:19,754
+What's the new state?
+
+504
+00:33:25,954 --> 00:33:28,051
+Open, for another reset period.
+
+505
+00:33:29,851 --> 00:33:33,176
+Retries alone make
+long outages slow and noisy.
+
+506
+00:33:33,776 --> 00:33:39,874
+A breaker goes from closed, to open
+after N failures, to half-open after a reset
+
+507
+00:33:39,874 --> 00:33:40,255
+time.
+
+508
+00:33:40,855 --> 00:33:44,993
+One trial call decides
+whether it closes or opens again.
+
+509
+00:33:45,593 --> 00:33:49,179
+And inject the clock, so
+the breaker is easy to test.
+
+510
+00:33:49,779 --> 00:33:53,372
+An open breaker needs
+somewhere else to send requests.
+
+511
+00:33:53,722 --> 00:33:56,608
+Next lesson: fallbacks across providers.
+
+512
+00:33:58,408 --> 00:33:59,675
+That's lesson four.
+
+513
+00:34:00,025 --> 00:34:01,558
+See you in the next one.
+
+514
+00:34:03,353 --> 00:34:07,209
+An open circuit breaker
+stops you calling a dead provider.
+
+515
+00:34:07,559 --> 00:34:09,693
+But your users still want an answer.
+
+516
+00:34:10,043 --> 00:34:16,162
+In this lesson, you'll put several
+providers behind one small interface, OpenAI,
+
+517
+00:34:16,162 --> 00:34:22,359
+Gemini, Anthropic, and a local model
+with Ollama, and build a fallback chain that
+
+518
+00:34:22,359 --> 00:34:25,725
+moves to the next one
+when a provider fails.
+
+519
+00:34:27,525 --> 00:34:30,651
+You will define one
+small ModelClient interface.
+
+520
+00:34:31,251 --> 00:34:34,687
+Write thin adapters for
+several providers behind it.
+
+521
+00:34:35,287 --> 00:34:38,797
+Turn every provider's
+errors into one set of errors.
+
+522
+00:34:39,397 --> 00:34:42,998
+And build a fallback chain
+that also checks structured output.
+
+523
+00:34:44,798 --> 00:34:48,461
+Think of a travel
+charger with universal adapters.
+
+524
+00:34:48,811 --> 00:34:51,273
+The charger itself never changes.
+
+525
+00:34:51,623 --> 00:34:55,385
+Only the small plug adapter
+changes with the country's socket.
+
+526
+00:34:55,735 --> 00:34:59,537
+And if one socket is dead,
+you just plug into the next one.
+
+527
+00:34:59,887 --> 00:35:04,520
+Our agent is the charger, and
+each provider gets a small adapter.
+
+528
+00:35:06,320 --> 00:35:08,672
+Why bother with more than one provider?
+
+529
+00:35:09,022 --> 00:35:10,283
+First, outages.
+
+530
+00:35:10,633 --> 00:35:14,914
+Your main provider has a bad
+hour, and your users never notice.
+
+531
+00:35:15,514 --> 00:35:16,916
+Second, rate limits.
+
+532
+00:35:17,266 --> 00:35:23,057
+A big batch job uses up your limit on one
+provider, and the overflow goes elsewhere.
+
+533
+00:35:23,657 --> 00:35:25,186
+Third, cost and fit.
+
+534
+00:35:25,536 --> 00:35:29,142
+Different models are better
+or cheaper for different tasks.
+
+535
+00:35:29,742 --> 00:35:32,302
+And fourth, privacy and offline use.
+
+536
+00:35:32,652 --> 00:35:37,906
+A local model running with Ollama
+keeps sensitive data on your own machine, and
+
+537
+00:35:37,906 --> 00:35:39,701
+works without the internet.
+
+538
+00:35:41,501 --> 00:35:43,834
+Here's the interface and the adapters.
+
+539
+00:35:44,184 --> 00:35:50,290
+This file is a sketch: it needs each
+provider's SDK installed and an API key, so we
+
+540
+00:35:50,290 --> 00:35:52,644
+read it here rather than run it.
+
+541
+00:35:52,994 --> 00:35:58,102
+The demos in this module use fakes,
+so you can follow along without any key.
+
+542
+00:35:58,702 --> 00:36:01,499
+The interface is a Protocol from typing.
+
+543
+00:36:01,849 --> 00:36:07,534
+Anything with a name and a complete
+method that takes a prompt and returns text
+
+544
+00:36:07,534 --> 00:36:09,333
+counts as a model client.
+
+545
+00:36:09,683 --> 00:36:12,883
+The rest of your agent
+only ever talks to this.
+
+546
+00:36:13,483 --> 00:36:19,740
+The Anthropic adapter calls messages
+create, and the text is in content, zero, dot
+
+547
+00:36:19,740 --> 00:36:20,121
+text.
+
+548
+00:36:20,721 --> 00:36:27,414
+The OpenAI adapter calls chat
+completions create, and the text is in choices, zero,
+
+549
+00:36:27,414 --> 00:36:28,785
+message, content.
+
+550
+00:36:29,385 --> 00:36:35,624
+And the Gemini adapter, using the
+google gen A I package, calls models generate
+
+551
+00:36:35,624 --> 00:36:37,836
+content, and reads dot text.
+
+552
+00:36:38,186 --> 00:36:43,858
+Three different SDKs, three different
+shapes, and one identical method on the
+
+553
+00:36:43,858 --> 00:36:44,447
+outside.
+
+554
+00:36:44,797 --> 00:36:48,852
+Check each provider's current
+docs for model names and options.
+
+555
+00:36:50,652 --> 00:36:53,828
+Ollama runs open
+models on your own machine.
+
+556
+00:36:54,178 --> 00:36:59,085
+You install it, pull a model, and
+the Python package talks to it locally.
+
+557
+00:36:59,435 --> 00:37:02,353
+No API key, and no per-token bill.
+
+558
+00:37:02,703 --> 00:37:08,011
+It's usually slower and less capable
+than the big hosted models, which makes it a
+
+559
+00:37:08,011 --> 00:37:09,322
+perfect last resort.
+
+560
+00:37:09,922 --> 00:37:13,542
+Every SDK raises its
+own exception classes.
+
+561
+00:37:13,892 --> 00:37:20,196
+But most of them carry the HTTP status
+somewhere, as status code, code, or status.
+
+562
+00:37:20,546 --> 00:37:21,888
+This helper finds it.
+
+563
+00:37:22,238 --> 00:37:27,825
+With the status in hand, we can map any
+provider's failure into our own small set of
+
+564
+00:37:27,825 --> 00:37:28,291
+errors.
+
+565
+00:37:30,091 --> 00:37:32,761
+Here's the mapping
+we'll use in the project.
+
+566
+00:37:33,111 --> 00:37:38,747
+A four twenty-nine from any provider
+becomes our RateLimited error, carrying the
+
+567
+00:37:38,747 --> 00:37:40,016
+retry after value.
+
+568
+00:37:40,366 --> 00:37:43,493
+Retry it, and fall back
+if the wait is too long.
+
+569
+00:37:44,093 --> 00:37:46,309
+Server errors become ServerError.
+
+570
+00:37:46,659 --> 00:37:48,453
+Retry, then fall back.
+
+571
+00:37:49,053 --> 00:37:52,060
+Timeouts and connection
+errors become our Timeout.
+
+572
+00:37:52,410 --> 00:37:53,480
+Same treatment.
+
+573
+00:37:54,080 --> 00:37:56,607
+And four hundreds become BadRequest.
+
+574
+00:37:56,957 --> 00:37:58,181
+Never retried.
+
+575
+00:37:58,531 --> 00:38:03,815
+Falling back can still help, for
+example if one provider rejects a parameter the
+
+576
+00:38:03,815 --> 00:38:04,740
+others accept.
+
+577
+00:38:05,340 --> 00:38:09,135
+The rest of the agent only
+ever sees these four errors.
+
+578
+00:38:09,485 --> 00:38:13,146
+Swap a provider, and
+nothing else in your code changes.
+
+579
+00:38:14,946 --> 00:38:18,278
+Now the chain itself,
+with four fake providers.
+
+580
+00:38:18,628 --> 00:38:23,240
+They're clearly named fake, and they
+behave exactly the way we script them.
+
+581
+00:38:23,840 --> 00:38:29,802
+The fake client has the same shape as a
+real adapter: a name, and a complete method.
+
+582
+00:38:30,152 --> 00:38:36,049
+When it's down, it raises our own
+ProviderDown error, like an adapter would after
+
+583
+00:38:36,049 --> 00:38:37,797
+mapping the SDK's error.
+
+584
+00:38:38,397 --> 00:38:40,374
+ask tries each client in order.
+
+585
+00:38:40,724 --> 00:38:45,643
+It parses the reply as JSON and
+checks every required key is there.
+
+586
+00:38:45,993 --> 00:38:51,420
+That's structured output reliability:
+an answer that can't be parsed counts as a
+
+587
+00:38:51,420 --> 00:38:52,234
+failure too.
+
+588
+00:38:52,834 --> 00:38:58,638
+A provider that's down, or that returns
+broken JSON, is logged, and we move to the
+
+589
+00:38:58,638 --> 00:38:59,276
+next one.
+
+590
+00:38:59,626 --> 00:39:01,999
+Only if all of them fail do we raise.
+
+591
+00:39:02,599 --> 00:39:04,833
+The chain: the first fake is down.
+
+592
+00:39:05,183 --> 00:39:08,305
+The second is up, but returns broken JSON.
+
+593
+00:39:08,655 --> 00:39:09,858
+The third works.
+
+594
+00:39:10,208 --> 00:39:13,967
+And the local model waits
+at the end as a last resort.
+
+595
+00:39:14,567 --> 00:39:20,759
+The output: the first fails with five oh
+three, the second fails the JSON check, and
+
+596
+00:39:20,759 --> 00:39:24,444
+the third answers with
+valid JSON, with both keys.
+
+597
+00:39:24,794 --> 00:39:27,677
+The user never sees
+the first two failures.
+
+598
+00:39:29,477 --> 00:39:30,634
+Pause and try.
+
+599
+00:39:30,984 --> 00:39:34,000
+Make every provider
+fail except the local one.
+
+600
+00:39:34,350 --> 00:39:36,495
+Then make the local one fail too.
+
+601
+00:39:36,845 --> 00:39:40,420
+What happens, and what
+should a real agent show the user?
+
+602
+00:39:41,020 --> 00:39:42,408
+Predict, then run it.
+
+603
+00:39:49,208 --> 00:39:50,757
+A few things to watch.
+
+604
+00:39:51,107 --> 00:39:53,532
+Prompts don't always transfer perfectly.
+
+605
+00:39:53,882 --> 00:39:56,725
+Test your prompt on
+every provider in the chain.
+
+606
+00:39:57,325 --> 00:40:02,625
+The same request has different token
+counts and prices on different providers.
+
+607
+00:40:02,975 --> 00:40:05,047
+Budget for the most expensive one.
+
+608
+00:40:05,647 --> 00:40:08,557
+Validate structured
+output from every provider.
+
+609
+00:40:08,907 --> 00:40:10,581
+Never trust it blindly.
+
+610
+00:40:11,181 --> 00:40:13,665
+And always log which provider answered.
+
+611
+00:40:14,015 --> 00:40:17,807
+When quality changes, that's
+the first thing you'll want to know.
+
+612
+00:40:18,157 --> 00:40:20,277
+The project traces every attempt.
+
+613
+00:40:22,077 --> 00:40:23,218
+Interview corner.
+
+614
+00:40:23,568 --> 00:40:28,793
+First: how would you make an L L M
+app resilient to one provider going down?
+
+615
+00:40:31,393 --> 00:40:37,100
+Put providers behind one interface with
+small adapters, map their errors to one set
+
+616
+00:40:37,100 --> 00:40:41,500
+of errors, and use a fallback
+chain with a breaker per provider.
+
+617
+00:40:41,850 --> 00:40:46,362
+Validate the output from every
+provider, and log which one answered.
+
+618
+00:40:46,712 --> 00:40:52,770
+The trap: provider-specific SDK calls
+and exceptions scattered all over the code.
+
+619
+00:40:53,370 --> 00:40:57,116
+Second: what is a Python
+Protocol, and why use it here?
+
+620
+00:40:59,716 --> 00:41:02,635
+A Protocol defines an interface by shape.
+
+621
+00:41:02,985 --> 00:41:07,853
+Any class with the right attributes
+and methods fits, without inheritance.
+
+622
+00:41:08,203 --> 00:41:13,060
+Real adapters and test fakes
+both satisfy it, and mypy checks them.
+
+623
+00:41:13,410 --> 00:41:16,986
+The trap: a big base
+class full of provider logic.
+
+624
+00:41:17,586 --> 00:41:20,583
+Third: when is a
+local model a good fallback?
+
+625
+00:41:23,183 --> 00:41:27,370
+When availability or privacy
+matters more than top quality.
+
+626
+00:41:27,720 --> 00:41:33,262
+There's no provider rate limit and no
+per-token cost, but it needs hardware and is
+
+627
+00:41:33,262 --> 00:41:34,275
+usually weaker.
+
+628
+00:41:34,625 --> 00:41:38,481
+So use it for simpler
+tasks, or as a last resort.
+
+629
+00:41:38,831 --> 00:41:43,375
+The trap: expecting the same
+quality as a large hosted model.
+
+630
+00:41:45,175 --> 00:41:46,281
+Practice time.
+
+631
+00:41:46,881 --> 00:41:52,309
+First: time each attempt in ask, and
+print the milliseconds next to each provider.
+
+632
+00:41:52,909 --> 00:41:57,555
+Second: make ask return which
+provider answered, together with the data.
+
+633
+00:41:58,155 --> 00:42:03,468
+Third: write a fake client that only
+works on every second call, and put it in the
+
+634
+00:42:03,468 --> 00:42:03,856
+chain.
+
+635
+00:42:04,456 --> 00:42:09,211
+And a scenario: your fallback
+provider is three times more expensive.
+
+636
+00:42:09,561 --> 00:42:11,233
+When should you not fall back?
+
+637
+00:42:19,033 --> 00:42:19,892
+Quick check.
+
+638
+00:42:20,242 --> 00:42:25,298
+Provider A returns two hundred,
+but the JSON is missing a required key.
+
+639
+00:42:25,648 --> 00:42:27,010
+What should the chain do?
+
+640
+00:42:33,210 --> 00:42:36,369
+Treat it as a failure,
+and try the next provider.
+
+641
+00:42:38,169 --> 00:42:39,348
+Second question.
+
+642
+00:42:39,698 --> 00:42:43,928
+Why map every SDK's exceptions
+to your own small set of errors?
+
+643
+00:42:50,128 --> 00:42:55,640
+So the retry, breaker and fallback
+logic is written once, and works for every
+
+644
+00:42:55,640 --> 00:42:56,285
+provider.
+
+645
+00:42:58,085 --> 00:43:02,588
+One ModelClient interface,
+and one thin adapter per provider.
+
+646
+00:43:03,188 --> 00:43:06,904
+Map every provider's
+errors to one small set of errors.
+
+647
+00:43:07,504 --> 00:43:13,223
+A fallback chain tries providers in
+order, with a local model as the last resort.
+
+648
+00:43:13,823 --> 00:43:15,734
+And validate structured output.
+
+649
+00:43:16,084 --> 00:43:18,402
+An unusable answer is a failure.
+
+650
+00:43:19,002 --> 00:43:22,222
+Next: not every request
+needs the biggest model.
+
+651
+00:43:22,572 --> 00:43:23,623
+Model routing.
+
+652
+00:43:25,423 --> 00:43:26,748
+That's lesson five.
+
+653
+00:43:27,098 --> 00:43:28,631
+See you in the next one.
+
+654
+00:43:30,436 --> 00:43:34,641
+So far, every request in this
+module went to the same model.
+
+655
+00:43:34,991 --> 00:43:40,622
+But "translate hello into Hindi" and
+"compare two database designs" are very
+
+656
+00:43:40,622 --> 00:43:41,734
+different jobs.
+
+657
+00:43:42,084 --> 00:43:44,993
+Sending both to your
+biggest model wastes money.
+
+658
+00:43:45,343 --> 00:43:48,750
+Sending both to your
+smallest model loses quality.
+
+659
+00:43:49,100 --> 00:43:52,758
+In this lesson, you'll route
+each request to the right model.
+
+660
+00:43:54,558 --> 00:43:59,820
+You will be able to compare small and
+large models on cost, speed, and quality.
+
+661
+00:44:00,420 --> 00:44:02,740
+Route requests by task complexity.
+
+662
+00:44:03,340 --> 00:44:06,941
+Escalate to a larger
+model only when a check fails.
+
+663
+00:44:07,541 --> 00:44:11,995
+And choose models using your
+own test cases, not a leaderboard.
+
+664
+00:44:13,795 --> 00:44:15,205
+Think of a hospital.
+
+665
+00:44:15,555 --> 00:44:18,140
+Not every patient sees the senior surgeon.
+
+666
+00:44:18,490 --> 00:44:21,853
+A nurse handles most
+cases, quickly and cheaply.
+
+667
+00:44:22,203 --> 00:44:27,811
+When a case is clearly hard, or the
+first check finds a problem, the patient is
+
+668
+00:44:27,811 --> 00:44:29,656
+escalated to a specialist.
+
+669
+00:44:30,006 --> 00:44:31,356
+That's model routing.
+
+670
+00:44:33,156 --> 00:44:38,326
+Small models are much cheaper per
+token, often five to twenty times cheaper.
+
+671
+00:44:38,926 --> 00:44:40,008
+They're faster.
+
+672
+00:44:40,608 --> 00:44:45,548
+They're great at short, clear tasks:
+classify, extract, rewrite, translate.
+
+673
+00:44:45,898 --> 00:44:51,562
+Large models are better at reasoning,
+planning, long or messy inputs, and tricky
+
+674
+00:44:51,562 --> 00:44:51,916
+code.
+
+675
+00:44:52,516 --> 00:44:58,041
+The risk with small models is more
+mistakes on hard tasks, like broken JSON.
+
+676
+00:44:58,391 --> 00:45:02,388
+The risk with large models is
+paying for power you don't need.
+
+677
+00:45:02,988 --> 00:45:06,714
+The exact gap between
+models changes every few months.
+
+678
+00:45:07,065 --> 00:45:11,653
+That's why the last part of this
+lesson is about measuring it yourself.
+
+679
+00:45:13,453 --> 00:45:14,583
+Here's the plan.
+
+680
+00:45:15,183 --> 00:45:17,507
+A router looks at each request first.
+
+681
+00:45:17,857 --> 00:45:22,511
+It must be cheap: a few rules,
+not another expensive model call.
+
+682
+00:45:23,111 --> 00:45:26,525
+Clearly hard requests go
+straight to the large model.
+
+683
+00:45:26,875 --> 00:45:29,236
+Everything else goes to the small model.
+
+684
+00:45:29,836 --> 00:45:31,912
+The small model's answer is checked.
+
+685
+00:45:32,262 --> 00:45:33,733
+Is it valid JSON?
+
+686
+00:45:34,083 --> 00:45:35,813
+Are the required fields there?
+
+687
+00:45:36,163 --> 00:45:38,559
+If yes, we're done, at the low price.
+
+688
+00:45:39,159 --> 00:45:44,189
+If the check fails, we escalate: the
+same request goes to the large model.
+
+689
+00:45:44,539 --> 00:45:47,887
+You pay extra only for the
+requests that really needed it.
+
+690
+00:45:49,687 --> 00:45:54,905
+Here it is in code, with fake models
+that give fixed answers, so the run is
+
+691
+00:45:54,905 --> 00:45:55,671
+repeatable.
+
+692
+00:45:56,271 --> 00:46:02,806
+Example prices per call, not real ones,
+and a few words that usually signal a hard
+
+693
+00:46:02,806 --> 00:46:03,204
+task.
+
+694
+00:46:03,804 --> 00:46:09,783
+The router is one line: a long request,
+or one containing a hard word, goes to the
+
+695
+00:46:09,783 --> 00:46:10,658
+large model.
+
+696
+00:46:11,008 --> 00:46:12,381
+Everything else, small.
+
+697
+00:46:12,981 --> 00:46:14,202
+The fake models.
+
+698
+00:46:14,552 --> 00:46:18,325
+To make the point, the small
+model breaks the JSON format.
+
+699
+00:46:18,925 --> 00:46:25,395
+The check is simple and cheap: if the
+task asks for JSON, the answer must look like
+
+700
+00:46:25,395 --> 00:46:26,486
+a JSON object.
+
+701
+00:46:27,086 --> 00:46:32,145
+And the loop: route, call, check,
+escalate if the check fails, and add up the cost.
+
+702
+00:46:33,945 --> 00:46:37,641
+Translate and the
+multiplication go to the small model.
+
+703
+00:46:37,991 --> 00:46:40,085
+Compare goes straight to the large one.
+
+704
+00:46:40,435 --> 00:46:46,471
+The JSON task fails the check on small,
+and is escalated, so it costs small plus
+
+705
+00:46:46,471 --> 00:46:46,924
+large.
+
+706
+00:46:47,274 --> 00:46:52,748
+In total, about half the cost of
+sending everything to the large model, with the
+
+707
+00:46:52,748 --> 00:46:54,665
+same quality on these tasks.
+
+708
+00:46:56,465 --> 00:46:57,621
+Pause and try.
+
+709
+00:46:57,971 --> 00:47:02,869
+Add two tasks: plan a five-day
+trip, and return the order as JSON.
+
+710
+00:47:03,219 --> 00:47:06,312
+Predict the route and the
+cost of each, then run it.
+
+711
+00:47:06,912 --> 00:47:08,300
+Predict, then run it.
+
+712
+00:47:15,100 --> 00:47:17,448
+How do you know
+which model is good enough?
+
+713
+00:47:17,798 --> 00:47:19,612
+Not from a public leaderboard.
+
+714
+00:47:19,962 --> 00:47:22,770
+Those test general skills, not your task.
+
+715
+00:47:23,120 --> 00:47:25,507
+You measure, with your own test cases.
+
+716
+00:47:26,107 --> 00:47:31,531
+Start with a small set of real examples
+from your own product, each with a known
+
+717
+00:47:31,531 --> 00:47:32,345
+good answer.
+
+718
+00:47:32,695 --> 00:47:33,512
+Eight here.
+
+719
+00:47:33,862 --> 00:47:36,014
+In practice, twenty to a hundred.
+
+720
+00:47:36,614 --> 00:47:41,012
+Run every model on every case
+and record which ones it got right.
+
+721
+00:47:41,362 --> 00:47:44,056
+These results are fake
+and fixed for the demo.
+
+722
+00:47:44,406 --> 00:47:47,739
+In the testing module,
+you'll automate this properly.
+
+723
+00:47:48,339 --> 00:47:53,956
+Then print quality, the share of cases
+passed, next to the cost per thousand calls,
+
+724
+00:47:53,956 --> 00:47:56,460
+and list where the small model fails.
+
+725
+00:47:58,260 --> 00:48:03,276
+The small model passes half the
+cases at twenty cents per thousand calls.
+
+726
+00:48:03,626 --> 00:48:07,570
+The large model passes eighty
+eight percent, at three dollars.
+
+727
+00:48:07,920 --> 00:48:14,317
+And now you know exactly where small
+fails: SQL, maths, JSON, and long contracts.
+
+728
+00:48:14,667 --> 00:48:18,803
+So route those to the large
+model, and keep the rest on small.
+
+729
+00:48:20,603 --> 00:48:21,744
+Interview corner.
+
+730
+00:48:22,094 --> 00:48:26,343
+First: how do you reduce L L
+M cost without losing quality?
+
+731
+00:48:28,943 --> 00:48:34,698
+Route easy requests to a smaller
+model, escalate to the large model only when a
+
+732
+00:48:34,698 --> 00:48:39,361
+cheap check fails, cache
+repeated answers, and trim the context.
+
+733
+00:48:39,711 --> 00:48:43,420
+And prove quality holds,
+with your own evaluation set.
+
+734
+00:48:43,770 --> 00:48:47,680
+The trap: switching everything
+to the cheapest model and hoping.
+
+735
+00:48:48,280 --> 00:48:51,908
+Second: why not use
+another L L M call as the router?
+
+736
+00:48:54,508 --> 00:48:58,919
+You can, but it adds latency
+and cost to every single request.
+
+737
+00:48:59,269 --> 00:49:04,999
+Start with cheap rules, like length,
+keywords, or task type, and only use a small
+
+738
+00:49:04,999 --> 00:49:08,466
+classifier model if the
+rules aren't good enough.
+
+739
+00:49:08,816 --> 00:49:11,890
+The trap: a router that
+costs more than it saves.
+
+740
+00:49:12,490 --> 00:49:16,271
+Third: what is an escalation
+check, and what makes a good one?
+
+741
+00:49:18,871 --> 00:49:22,651
+A fast, deterministic test
+of the small model's answer.
+
+742
+00:49:23,001 --> 00:49:27,721
+Valid JSON, required fields,
+values in range, a cited source.
+
+743
+00:49:28,071 --> 00:49:31,208
+It must be cheap, and
+catch the common failures.
+
+744
+00:49:31,558 --> 00:49:35,842
+The trap: a check that always
+passes, so nothing ever escalates.
+
+745
+00:49:37,642 --> 00:49:38,748
+Practice time.
+
+746
+00:49:39,348 --> 00:49:42,364
+First: add the word
+explain to the hard words.
+
+747
+00:49:42,714 --> 00:49:44,296
+Which tasks change route?
+
+748
+00:49:44,896 --> 00:49:49,004
+Second: make the check also
+require a summary key in the JSON.
+
+749
+00:49:49,604 --> 00:49:55,142
+Third: in compare models, compute the
+cost if you route each case to small when
+
+750
+00:49:55,142 --> 00:49:57,735
+small passes it, and large otherwise.
+
+751
+00:49:58,335 --> 00:50:02,352
+And a scenario: seventy
+percent of requests get escalated.
+
+752
+00:50:02,702 --> 00:50:05,348
+What does that tell you,
+and what would you change?
+
+753
+00:50:13,148 --> 00:50:14,006
+Quick check.
+
+754
+00:50:14,356 --> 00:50:17,611
+When should a request be
+escalated to the large model?
+
+755
+00:50:23,811 --> 00:50:28,568
+When the router says it's hard, or
+when the small model's answer fails a check.
+
+756
+00:50:30,368 --> 00:50:31,547
+Second question.
+
+757
+00:50:31,897 --> 00:50:35,971
+What's the best way to decide
+if a smaller model is good enough?
+
+758
+00:50:42,171 --> 00:50:46,170
+Run it on your own test
+cases, and compare quality and cost.
+
+759
+00:50:47,970 --> 00:50:50,153
+Small models are cheap and fast.
+
+760
+00:50:50,503 --> 00:50:53,350
+Large models are stronger on hard tasks.
+
+761
+00:50:53,950 --> 00:50:56,968
+A cheap router picks
+the model for each request.
+
+762
+00:50:57,568 --> 00:51:00,027
+Escalate only when a fast check fails.
+
+763
+00:51:00,627 --> 00:51:04,379
+And decide with your own
+test cases, not leaderboards.
+
+764
+00:51:04,979 --> 00:51:08,587
+Next: the cheapest call of
+all is the one you don't make.
+
+765
+00:51:08,937 --> 00:51:09,700
+Caching.
+
+766
+00:51:11,500 --> 00:51:12,748
+That's lesson six.
+
+767
+00:51:13,098 --> 00:51:14,631
+See you in the next one.
+
+768
+00:51:16,441 --> 00:51:21,670
+The fastest, cheapest, and most
+reliable model call is the one you never make.
+
+769
+00:51:22,020 --> 00:51:27,552
+In this lesson you'll learn two kinds of
+caching: a response cache in your own code,
+
+770
+00:51:27,552 --> 00:51:31,174
+and prompt caching offered
+by the providers themselves.
+
+771
+00:51:32,974 --> 00:51:37,525
+You will build a response cache,
+with a stable key and a time to live.
+
+772
+00:51:38,125 --> 00:51:41,230
+Decide what's safe to
+cache, and what never is.
+
+773
+00:51:41,830 --> 00:51:45,669
+Explain provider prompt
+caching, and when it saves money.
+
+774
+00:51:46,269 --> 00:51:47,822
+And measure your cache hits.
+
+775
+00:51:49,622 --> 00:51:54,620
+Think of a help desk that gets asked
+about opening hours fifty times a day.
+
+776
+00:51:54,970 --> 00:52:00,795
+Sooner or later they write the answer
+on a FAQ sheet, and the next person gets it
+
+777
+00:52:00,795 --> 00:52:03,383
+instantly, without bothering anyone.
+
+778
+00:52:03,733 --> 00:52:07,091
+But when the hours
+change, the sheet must be updated.
+
+779
+00:52:07,441 --> 00:52:09,441
+That's what a time to live is for.
+
+780
+00:52:11,241 --> 00:52:17,250
+Here's a response cache, in front of a
+fake model that takes point three seconds per
+
+781
+00:52:17,250 --> 00:52:20,039
+call, standing in for a slow, paid API.
+
+782
+00:52:20,639 --> 00:52:25,467
+The fake model counts every call,
+so we can see how many we'd pay for.
+
+783
+00:52:26,067 --> 00:52:30,831
+The cache is a dictionary from a key
+to the time we saved the answer, and the
+
+784
+00:52:30,831 --> 00:52:31,264
+answer.
+
+785
+00:52:31,614 --> 00:52:33,470
+The time to live is ten minutes.
+
+786
+00:52:34,070 --> 00:52:39,625
+The key is a hash of everything that
+changes the answer: the model, the prompt, and
+
+787
+00:52:39,625 --> 00:52:40,696
+the temperature.
+
+788
+00:52:41,046 --> 00:52:44,449
+Leave one out, and you'll
+return the wrong cached answer.
+
+789
+00:52:45,049 --> 00:52:47,159
+If there's a fresh entry, return it.
+
+790
+00:52:47,509 --> 00:52:51,698
+Otherwise call the model, and
+store the answer with the current time.
+
+791
+00:52:52,298 --> 00:52:53,485
+Four questions.
+
+792
+00:52:53,835 --> 00:52:56,495
+The first is a miss, point three seconds.
+
+793
+00:52:56,845 --> 00:52:58,871
+The second is a hit, instant.
+
+794
+00:52:59,221 --> 00:53:04,471
+The third differs only in a lowercase
+w, so it's a different key, and a miss.
+
+795
+00:53:04,821 --> 00:53:06,259
+The fourth is a hit.
+
+796
+00:53:06,609 --> 00:53:08,812
+Two paid calls for four questions.
+
+797
+00:53:10,612 --> 00:53:11,768
+Pause and try.
+
+798
+00:53:12,118 --> 00:53:15,864
+Normalise the prompt before
+hashing, with strip and lower.
+
+799
+00:53:16,214 --> 00:53:17,839
+How many paid calls now?
+
+800
+00:53:18,189 --> 00:53:20,393
+Then set the time to live to zero.
+
+801
+00:53:20,993 --> 00:53:22,382
+Predict, then run it.
+
+802
+00:53:29,182 --> 00:53:30,545
+What's safe to cache?
+
+803
+00:53:30,895 --> 00:53:37,065
+Questions with stable answers,
+embeddings of the same text, summaries of a document
+
+804
+00:53:37,065 --> 00:53:42,195
+that hasn't changed, and
+deterministic tasks run at temperature zero.
+
+805
+00:53:42,795 --> 00:53:44,416
+And what should you never cache?
+
+806
+00:53:44,766 --> 00:53:46,969
+Answers that depend on live data.
+
+807
+00:53:47,319 --> 00:53:53,100
+Private answers that might leak to
+another user, so include the user in the key, or
+
+808
+00:53:53,100 --> 00:53:53,936
+don't cache.
+
+809
+00:53:54,286 --> 00:53:57,205
+Creative tasks,
+where variety is the point.
+
+810
+00:53:57,555 --> 00:53:58,502
+And errors.
+
+811
+00:53:58,852 --> 00:54:00,879
+A cached failure is still a failure.
+
+812
+00:54:02,679 --> 00:54:06,643
+Now the second kind: prompt
+caching, done by the provider.
+
+813
+00:54:06,993 --> 00:54:12,753
+Many of your requests start with the
+same long prefix: a big system prompt, tool
+
+814
+00:54:12,753 --> 00:54:15,129
+definitions, or a whole handbook.
+
+815
+00:54:15,479 --> 00:54:19,668
+With prompt caching, the
+provider processes that prefix once.
+
+816
+00:54:20,018 --> 00:54:25,552
+Later requests that start with exactly
+the same prefix read it from the cache, which
+
+817
+00:54:25,552 --> 00:54:27,001
+is cheaper and faster.
+
+818
+00:54:27,351 --> 00:54:32,589
+And unlike a response cache, the
+question at the end can be different every time.
+
+819
+00:54:34,389 --> 00:54:37,341
+Here's what it looks
+like with the Anthropic API.
+
+820
+00:54:37,691 --> 00:54:40,125
+It's a sketch: it needs a key to run.
+
+821
+00:54:40,475 --> 00:54:44,412
+Other providers offer prompt
+caching too, some automatically.
+
+822
+00:54:44,762 --> 00:54:48,797
+Check your provider's docs for
+the details and the minimum length.
+
+823
+00:54:49,397 --> 00:54:54,139
+A long handbook, thousands of
+tokens, identical in every request.
+
+824
+00:54:54,739 --> 00:55:00,180
+The system prompt is a list of blocks,
+and cache control on the handbook block marks
+
+825
+00:55:00,180 --> 00:55:02,189
+the end of the prefix to cache.
+
+826
+00:55:02,539 --> 00:55:04,643
+Everything up to that point is cached.
+
+827
+00:55:05,243 --> 00:55:10,362
+The user's question comes after the
+cached part, so it can change every time.
+
+828
+00:55:10,962 --> 00:55:16,435
+And the usage tells you what happened:
+tokens written to the cache on the first
+
+829
+00:55:16,435 --> 00:55:21,908
+call, tokens read from the cache on
+later calls, and the uncached input tokens.
+
+830
+00:55:22,258 --> 00:55:27,457
+Cache reads are billed at a fraction of
+the normal input price, which is where the
+
+831
+00:55:27,457 --> 00:55:28,599
+savings come from.
+
+832
+00:55:30,399 --> 00:55:32,385
+Two caches, side by side.
+
+833
+00:55:32,735 --> 00:55:35,056
+A response cache lives in your code.
+
+834
+00:55:35,406 --> 00:55:37,552
+Prompt caching lives at the provider.
+
+835
+00:55:38,152 --> 00:55:40,516
+A response cache saves the whole call.
+
+836
+00:55:40,866 --> 00:55:44,835
+Prompt caching saves the
+processing of the repeated prefix.
+
+837
+00:55:45,435 --> 00:55:48,800
+A response cache needs
+exactly the same request.
+
+838
+00:55:49,150 --> 00:55:52,761
+Prompt caching only needs
+exactly the same beginning.
+
+839
+00:55:53,361 --> 00:55:59,208
+So a response cache is best for repeated
+questions, and prompt caching is best for
+
+840
+00:55:59,208 --> 00:56:02,987
+long system prompts, tool
+definitions, and documents.
+
+841
+00:56:03,587 --> 00:56:05,018
+They work well together.
+
+842
+00:56:05,368 --> 00:56:10,983
+And one practical tip for prompt
+caching: put the stable content first, and the
+
+843
+00:56:10,983 --> 00:56:12,547
+changing content last.
+
+844
+00:56:12,897 --> 00:56:17,945
+Anything that changes early in the
+prompt breaks the cache for everything after it.
+
+845
+00:56:19,745 --> 00:56:20,886
+Interview corner.
+
+846
+00:56:21,236 --> 00:56:23,836
+First: what goes
+into a response cache key?
+
+847
+00:56:26,436 --> 00:56:31,869
+Everything that changes the answer:
+the model, the full prompt, temperature and
+
+848
+00:56:31,869 --> 00:56:36,889
+other parameters, tool definitions,
+and the user, if answers are private.
+
+849
+00:56:37,239 --> 00:56:39,098
+Hash it for a fixed-length key.
+
+850
+00:56:39,448 --> 00:56:45,081
+The trap: keying only on the question,
+so different models or users share answers.
+
+851
+00:56:45,680 --> 00:56:49,749
+Second: how does provider prompt
+caching differ from a response cache?
+
+852
+00:56:52,349 --> 00:56:58,225
+Prompt caching reuses the provider's
+processing of an identical prefix, so different
+
+853
+00:56:58,225 --> 00:57:02,142
+questions after the same
+long system prompt get cheaper.
+
+854
+00:57:02,492 --> 00:57:07,037
+A response cache returns a
+stored answer for an identical request.
+
+855
+00:57:07,387 --> 00:57:13,015
+The trap: a timestamp at the start of
+the system prompt, which changes the prefix
+
+856
+00:57:13,015 --> 00:57:13,779
+every time.
+
+857
+00:57:14,379 --> 00:57:16,673
+Third: how do you know a cache is helping?
+
+858
+00:57:19,273 --> 00:57:25,135
+Measure the hit rate, hits divided by
+lookups, plus the saved cost and latency, and
+
+859
+00:57:25,135 --> 00:57:26,829
+watch for stale answers.
+
+860
+00:57:27,179 --> 00:57:31,108
+A cache with a two percent hit
+rate is complexity for nothing.
+
+861
+00:57:31,458 --> 00:57:34,311
+The trap: adding a
+cache and never measuring it.
+
+862
+00:57:36,111 --> 00:57:37,217
+Practice time.
+
+863
+00:57:37,817 --> 00:57:41,210
+First: print the cache hit
+rate at the end of cache demo.
+
+864
+00:57:41,810 --> 00:57:47,126
+Second: add a maximum number of items,
+and drop the oldest entry when it's full.
+
+865
+00:57:47,726 --> 00:57:50,121
+Third: add a user id to the key.
+
+866
+00:57:50,471 --> 00:57:52,651
+Two users ask the same question.
+
+867
+00:57:53,001 --> 00:57:55,936
+How many paid calls
+now, and when is that right?
+
+868
+00:57:56,536 --> 00:58:01,388
+And a scenario: an agent answers
+questions from a twenty page handbook.
+
+869
+00:58:01,738 --> 00:58:03,782
+Where would you use each kind of cache?
+
+870
+00:58:11,582 --> 00:58:12,440
+Quick check.
+
+871
+00:58:12,790 --> 00:58:15,863
+Which answer should not be
+stored in a response cache?
+
+872
+00:58:22,063 --> 00:58:23,503
+The current stock price.
+
+873
+00:58:23,853 --> 00:58:27,585
+Live data changes, so a
+cached answer would be wrong.
+
+874
+00:58:29,385 --> 00:58:30,564
+Second question.
+
+875
+00:58:30,914 --> 00:58:35,124
+For prompt caching, where should
+the changing parts of a prompt go?
+
+876
+00:58:41,324 --> 00:58:43,644
+At the end, after the stable prefix.
+
+877
+00:58:45,444 --> 00:58:50,836
+A response cache keys on everything
+that changes the answer, with a time to live.
+
+878
+00:58:51,436 --> 00:58:56,033
+Never cache live data,
+private data across users, or errors.
+
+879
+00:58:56,633 --> 00:59:01,279
+Prompt caching reuses a long,
+identical prefix at the provider.
+
+880
+00:59:01,879 --> 00:59:07,130
+Put stable content first and changing
+content last, and measure your hit rates.
+
+881
+00:59:07,730 --> 00:59:10,923
+Next: deciding what
+goes into the context at all.
+
+882
+00:59:11,273 --> 00:59:12,759
+Context engineering.
+
+883
+00:59:14,559 --> 00:59:15,870
+That's lesson seven.
+
+884
+00:59:16,220 --> 00:59:17,753
+See you in the next one.
+
+885
+00:59:19,577 --> 00:59:25,063
+Every token you send costs money and
+time, and too much irrelevant text makes
+
+886
+00:59:25,063 --> 00:59:26,915
+answers worse, not better.
+
+887
+00:59:27,265 --> 00:59:33,447
+Agents are especially at risk: tool
+results, search pages, and logs pile up in the
+
+888
+00:59:33,447 --> 00:59:34,427
+context fast.
+
+889
+00:59:34,777 --> 00:59:40,269
+Context engineering is deciding what
+goes in, in what order, and what stays out.
+
+890
+00:59:42,069 --> 00:59:45,962
+You will count tokens before
+a call, and estimate its cost.
+
+891
+00:59:46,562 --> 00:59:50,907
+Trim large tool results,
+without losing the important parts.
+
+892
+00:59:51,507 --> 00:59:55,355
+Order content well:
+instructions first, the question last.
+
+893
+00:59:55,955 --> 00:59:59,335
+And enforce token and
+cost budgets per request.
+
+894
+01:00:01,135 --> 01:00:03,539
+Think of packing a cabin bag for a flight.
+
+895
+01:00:03,889 --> 01:00:07,577
+There's a weight limit, so you
+don't throw in your whole wardrobe.
+
+896
+01:00:07,927 --> 01:00:12,965
+You pack what this trip needs, put the
+important things where you can reach them,
+
+897
+01:00:12,965 --> 01:00:14,644
+and leave the rest at home.
+
+898
+01:00:14,994 --> 01:00:19,227
+Go over the limit, and you pay
+extra, or get turned away at the gate.
+
+899
+01:00:21,027 --> 01:00:23,422
+Why isn't more context always better?
+
+900
+01:00:23,772 --> 01:00:24,829
+First, cost.
+
+901
+01:00:25,179 --> 01:00:30,937
+You pay for every input token, and an
+agent loop sends the context again on every
+
+902
+01:00:30,937 --> 01:00:31,293
+step.
+
+903
+01:00:31,893 --> 01:00:33,080
+Second, speed.
+
+904
+01:00:33,430 --> 01:00:35,790
+Long inputs take longer to process.
+
+905
+01:00:36,391 --> 01:00:37,559
+Third, quality.
+
+906
+01:00:37,909 --> 01:00:43,591
+Important details get lost in a sea of
+irrelevant text, especially in the middle of
+
+907
+01:00:43,591 --> 01:00:44,550
+a long prompt.
+
+908
+01:00:45,150 --> 01:00:46,708
+And fourth, hard limits.
+
+909
+01:00:47,058 --> 01:00:51,488
+Past the model's context
+window, the request is simply rejected.
+
+910
+01:00:53,288 --> 01:00:54,597
+Two small helpers.
+
+911
+01:00:54,947 --> 01:01:00,831
+A rough token count, about four
+characters per token for English text, and the
+
+912
+01:01:00,831 --> 01:01:06,716
+worst-case cost of a call: the input
+tokens, plus the maximum number of output
+
+913
+01:01:06,716 --> 01:01:07,923
+tokens we allow.
+
+914
+01:01:08,273 --> 01:01:11,328
+Example prices, not a real price list.
+
+915
+01:01:11,928 --> 01:01:17,341
+trim keeps the start and the end of a
+large text, drops the middle, and says how
+
+916
+01:01:17,341 --> 01:01:21,266
+much was dropped, so the
+model knows something is missing.
+
+917
+01:01:21,616 --> 01:01:27,148
+The start and the end are where logs and
+documents usually keep the important parts:
+
+918
+01:01:27,148 --> 01:01:29,190
+the header and the final error.
+
+919
+01:01:29,790 --> 01:01:36,028
+A realistic tool result: one useful line
+at the top, four thousand lines of noise,
+
+920
+01:01:36,028 --> 01:01:38,842
+and the actual error at the very end.
+
+921
+01:01:39,442 --> 01:01:43,277
+We measure the tokens and the
+cost before and after trimming.
+
+922
+01:01:43,877 --> 01:01:46,373
+And a budget per request: one cent.
+
+923
+01:01:46,723 --> 01:01:49,082
+We send only if the worst case fits.
+
+924
+01:01:50,882 --> 01:01:56,432
+Before trimming: about thirteen thousand
+tokens, and almost five cents per call in
+
+925
+01:01:56,432 --> 01:01:57,448
+the worst case.
+
+926
+01:01:57,798 --> 01:02:01,812
+After: two hundred and
+twenty four tokens, under one cent.
+
+927
+01:02:02,162 --> 01:02:07,485
+And the trimmed text still has the order
+line at the start and the payment error at
+
+928
+01:02:07,485 --> 01:02:10,371
+the end, the only two
+lines the model needed.
+
+929
+01:02:10,721 --> 01:02:13,992
+The untrimmed request
+would be refused by the budget.
+
+930
+01:02:15,792 --> 01:02:19,114
+The four-characters rule
+is fine for a quick estimate.
+
+931
+01:02:19,464 --> 01:02:21,829
+For exact numbers, ask the provider.
+
+932
+01:02:22,179 --> 01:02:27,306
+Here's the Anthropic token counting
+endpoint, as a sketch that needs a key.
+
+933
+01:02:27,656 --> 01:02:33,271
+OpenAI models are usually counted
+locally with the tiktoken package.
+
+934
+01:02:33,871 --> 01:02:38,743
+You pass the same model, system
+prompt, and messages as a real call.
+
+935
+01:02:39,093 --> 01:02:41,421
+Nothing is generated, so it's fast.
+
+936
+01:02:42,021 --> 01:02:44,305
+And you get the exact input tokens.
+
+937
+01:02:44,655 --> 01:02:50,394
+Now you can decide before you pay:
+trim, route to a smaller model, or refuse.
+
+938
+01:02:52,194 --> 01:02:53,208
+Next, order.
+
+939
+01:02:53,558 --> 01:02:57,817
+Models pay most attention to the
+beginning and the end of the input.
+
+940
+01:02:58,167 --> 01:03:03,560
+So put the instructions first, the most
+relevant documents next, and the question
+
+941
+01:03:03,560 --> 01:03:07,422
+last, right where the model
+will read it before answering.
+
+942
+01:03:07,772 --> 01:03:12,752
+This function, from the project,
+builds a prompt that way, and stops adding
+
+943
+01:03:12,752 --> 01:03:15,408
+documents when the token budget is full.
+
+944
+01:03:16,008 --> 01:03:21,328
+The header with the instructions goes
+first, the question goes last, and we count
+
+945
+01:03:21,328 --> 01:03:23,496
+both before adding anything else.
+
+946
+01:03:24,096 --> 01:03:27,488
+Documents arrive
+sorted, most relevant first.
+
+947
+01:03:27,838 --> 01:03:31,055
+We add them one by one
+while they fit in the budget.
+
+948
+01:03:31,655 --> 01:03:37,041
+When the next one doesn't fit, we add a
+note saying how many less relevant documents
+
+949
+01:03:37,041 --> 01:03:38,579
+were left out, and stop.
+
+950
+01:03:38,929 --> 01:03:42,832
+The model knows the context
+is partial, instead of guessing.
+
+951
+01:03:44,632 --> 01:03:45,789
+Pause and try.
+
+952
+01:03:46,139 --> 01:03:50,487
+Change the trim size to
+twenty tokens, then to two thousand.
+
+953
+01:03:50,837 --> 01:03:54,464
+What happens to the cost,
+and is the error line still kept?
+
+954
+01:03:55,064 --> 01:03:56,452
+Predict, then run it.
+
+955
+01:04:03,252 --> 01:04:04,483
+Here's a checklist.
+
+956
+01:04:04,833 --> 01:04:08,496
+Measure tokens, and the
+worst-case cost, before every call.
+
+957
+01:04:09,096 --> 01:04:15,389
+Trim large tool results, and summarise
+old conversation turns, as you did in the
+
+958
+01:04:15,389 --> 01:04:16,491
+memory module.
+
+959
+01:04:17,091 --> 01:04:21,237
+Retrieve only the relevant
+documents, most relevant first.
+
+960
+01:04:21,587 --> 01:04:23,045
+That's the RAG module.
+
+961
+01:04:23,645 --> 01:04:28,093
+Put stable content first, for
+prompt caching, and the question last.
+
+962
+01:04:28,693 --> 01:04:33,896
+And keep a token and cost budget per
+request, and for each whole agent run.
+
+963
+01:04:35,696 --> 01:04:36,837
+Interview corner.
+
+964
+01:04:37,187 --> 01:04:39,466
+First: what is context engineering?
+
+965
+01:04:42,066 --> 01:04:47,608
+Deciding what goes into the model's
+input, in what order, and what's left out:
+
+966
+01:04:47,608 --> 01:04:53,505
+instructions, retrieved documents,
+memory, and tool results, all within a token and
+
+967
+01:04:53,505 --> 01:04:54,357
+cost budget.
+
+968
+01:04:54,707 --> 01:04:57,145
+The trap: thinking
+it's just prompt wording.
+
+969
+01:04:57,495 --> 01:05:00,212
+Most of it is
+selecting and trimming content.
+
+970
+01:05:00,812 --> 01:05:04,574
+Second: a tool returns
+fifty thousand tokens of logs.
+
+971
+01:05:04,924 --> 01:05:05,990
+What do you do?
+
+972
+01:05:08,590 --> 01:05:09,952
+Never pass it whole.
+
+973
+01:05:10,302 --> 01:05:16,525
+Filter it in code, for example errors
+only or the last lines, trim it, or summarise
+
+974
+01:05:16,525 --> 01:05:19,524
+it, and tell the model what was removed.
+
+975
+01:05:19,874 --> 01:05:25,931
+The trap: relying on a big context
+window, and paying for those tokens on every step
+
+976
+01:05:25,931 --> 01:05:26,796
+of the loop.
+
+977
+01:05:27,396 --> 01:05:30,995
+Third: how do you stop an
+agent run from costing too much?
+
+978
+01:05:33,595 --> 01:05:39,128
+Estimate the worst-case cost before each
+call, keep a running total, and refuse or
+
+979
+01:05:39,128 --> 01:05:43,042
+downgrade calls that would
+exceed the budget for that run.
+
+980
+01:05:43,392 --> 01:05:46,816
+The trap: only looking at
+the bill at the end of the month.
+
+981
+01:05:48,616 --> 01:05:49,722
+Practice time.
+
+982
+01:05:50,322 --> 01:05:56,072
+First: roughly how many tokens is ten
+thousand characters of English text, and what
+
+983
+01:05:56,072 --> 01:05:59,883
+does it cost at three
+dollars per million input tokens?
+
+984
+01:06:00,483 --> 01:06:05,688
+Second: write an errors only function
+that keeps only the log lines containing
+
+985
+01:06:05,688 --> 01:06:06,089
+ERROR.
+
+986
+01:06:06,689 --> 01:06:12,345
+Third: add a running total across
+calls, and refuse once the total would pass two
+
+987
+01:06:12,345 --> 01:06:12,764
+cents.
+
+988
+01:06:13,364 --> 01:06:19,031
+And a scenario: answers got worse after
+you added thirty documents to every prompt.
+
+989
+01:06:19,381 --> 01:06:21,075
+Why, and what would you change?
+
+990
+01:06:28,875 --> 01:06:29,733
+Quick check.
+
+991
+01:06:30,084 --> 01:06:34,214
+Where should the user's question
+go in a long prompt with documents?
+
+992
+01:06:40,414 --> 01:06:42,211
+Last, after the documents.
+
+993
+01:06:44,011 --> 01:06:45,190
+Second question.
+
+994
+01:06:45,540 --> 01:06:47,674
+What's the worst-case cost of a call?
+
+995
+01:06:53,874 --> 01:07:00,096
+Input tokens times the input price, plus
+the maximum output tokens times the output
+
+996
+01:07:00,096 --> 01:07:00,546
+price.
+
+997
+01:07:02,346 --> 01:07:06,582
+More context costs more, is
+slower, and can make answers worse.
+
+998
+01:07:07,182 --> 01:07:10,839
+Count tokens and the
+worst-case cost before every call.
+
+999
+01:07:11,439 --> 01:07:15,853
+Trim tool results, and put
+instructions first and the question last.
+
+1000
+01:07:16,453 --> 01:07:19,059
+And keep budgets per request, and per run.
+
+1001
+01:07:19,659 --> 01:07:21,422
+That's every piece of the toolkit.
+
+1002
+01:07:21,772 --> 01:07:27,516
+In the next two lessons, we build the
+project: the Resilient API Agent, with all of
+
+1003
+01:07:27,516 --> 01:07:28,347
+it together.
+
+1004
+01:07:30,147 --> 01:07:31,405
+That's lesson eight.
+
+1005
+01:07:31,755 --> 01:07:33,231
+See you in the project.
+
+1006
+01:07:35,044 --> 01:07:36,076
+Time to build.
+
+1007
+01:07:36,426 --> 01:07:42,449
+Over the next two lessons, you'll put
+every piece of this module into one project:
+
+1008
+01:07:42,449 --> 01:07:48,251
+the Resilient API Agent, a client that
+keeps answering when providers fail, and
+
+1009
+01:07:48,251 --> 01:07:50,161
+keeps costs under control.
+
+1010
+01:07:50,511 --> 01:07:55,789
+In this lesson: project setup with uv,
+the errors, the providers, retries, the
+
+1011
+01:07:55,789 --> 01:07:58,495
+circuit breaker, and the fallback chain.
+
+1012
+01:08:00,295 --> 01:08:02,162
+Here's what the client must do.
+
+1013
+01:08:02,762 --> 01:08:07,135
+Survive rate limits, server
+errors and timeouts, with retries.
+
+1014
+01:08:07,735 --> 01:08:12,496
+Stop calling a provider that is
+down, with a circuit breaker for each one.
+
+1015
+01:08:13,096 --> 01:08:17,242
+Fall back through a chain of
+providers, ending with a local model.
+
+1016
+01:08:17,842 --> 01:08:22,389
+Route easy work to a small
+model, and escalate when a check fails.
+
+1017
+01:08:22,989 --> 01:08:27,548
+Cache repeated answers, and refuse
+any call that could break the budget.
+
+1018
+01:08:28,148 --> 01:08:33,409
+And trace every attempt, with tests
+that run offline in a fraction of a second.
+
+1019
+01:08:35,209 --> 01:08:41,388
+The project is a package called resilient
+agent, with one small module per idea from
+
+1020
+01:08:41,388 --> 01:08:42,270
+this module.
+
+1021
+01:08:42,870 --> 01:08:49,040
+At the centre, agent dot py holds the
+ResilientClient, with one main method: ask.
+
+1022
+01:08:49,390 --> 01:08:53,326
+The command line uses it
+to replay failure scenarios.
+
+1023
+01:08:53,926 --> 01:08:59,874
+Around it, one module per idea: the
+router, the cache, retries, the breaker, and the
+
+1024
+01:08:59,874 --> 01:09:00,583
+providers.
+
+1025
+01:09:01,183 --> 01:09:03,364
+Tracing writes one line per event.
+
+1026
+01:09:03,714 --> 01:09:08,855
+And a few shared building blocks: the
+errors, the data models, a clock you can
+
+1027
+01:09:08,855 --> 01:09:12,215
+control, and the context
+helpers from lesson eight.
+
+1028
+01:09:12,565 --> 01:09:13,695
+No framework.
+
+1029
+01:09:14,045 --> 01:09:16,822
+About four hundred lines of plain Python.
+
+1030
+01:09:18,622 --> 01:09:19,653
+First, setup.
+
+1031
+01:09:20,003 --> 01:09:26,028
+In Module zero you created virtual
+environments with python dash m venv, and
+
+1032
+01:09:26,028 --> 01:09:28,248
+installed packages with pip.
+
+1033
+01:09:28,598 --> 01:09:35,047
+From this module on, we use uv. uv
+does the same jobs, create the environment,
+
+1034
+01:09:35,047 --> 01:09:39,016
+install packages, and
+run commands, in one tool.
+
+1035
+01:09:39,366 --> 01:09:44,909
+It's much faster, and it records
+exact versions in a lock file automatically.
+
+1036
+01:09:46,709 --> 01:09:51,756
+Install uv once, following the
+official instructions for your system.
+
+1037
+01:09:52,106 --> 01:09:53,481
+Then check the version.
+
+1038
+01:09:54,081 --> 01:10:00,869
+uv init creates a new project folder
+with a pyproject dot toml file, which replaces
+
+1039
+01:10:00,869 --> 01:10:06,185
+requirements dot txt, plus a
+starter script and a git repository.
+
+1040
+01:10:06,785 --> 01:10:13,448
+uv add installs a package and records it
+in pyproject dot toml and in the lock file,
+
+1041
+01:10:13,448 --> 01:10:14,400
+in one step.
+
+1042
+01:10:14,750 --> 01:10:18,091
+It even created the
+virtual environment for us.
+
+1043
+01:10:18,441 --> 01:10:19,990
+No activate needed.
+
+1044
+01:10:20,590 --> 01:10:24,965
+And uv run runs a command
+inside the project's environment.
+
+1045
+01:10:25,315 --> 01:10:28,132
+That's the whole workflow: init, add, run.
+
+1046
+01:10:29,932 --> 01:10:32,288
+Here's our project's pyproject file.
+
+1047
+01:10:32,638 --> 01:10:35,548
+Notice: no runtime dependencies at all.
+
+1048
+01:10:35,898 --> 01:10:38,292
+The resilient client is plain Python.
+
+1049
+01:10:38,642 --> 01:10:43,492
+Real provider SDKs plug in
+through the adapters from lesson five.
+
+1050
+01:10:44,092 --> 01:10:49,868
+The development tools, pytest and
+mypy, are in a dependency group, with pinned
+
+1051
+01:10:49,868 --> 01:10:50,535
+versions.
+
+1052
+01:10:51,135 --> 01:10:53,756
+And pytest's settings
+live in the same file.
+
+1053
+01:10:55,556 --> 01:11:01,665
+On a fresh clone, uv sync creates the
+environment and installs exactly the versions
+
+1054
+01:11:01,665 --> 01:11:02,917
+in the lock file.
+
+1055
+01:11:03,267 --> 01:11:07,344
+Eleven packages in a few
+milliseconds, thanks to uv's cache.
+
+1056
+01:11:07,944 --> 01:11:14,333
+And uv run pytest runs the whole test
+suite: fifty one tests, all passing, in about
+
+1057
+01:11:14,333 --> 01:11:15,873
+a tenth of a second.
+
+1058
+01:11:16,223 --> 01:11:21,110
+Fast tests, because nothing
+touches a network or waits for real time.
+
+1059
+01:11:22,910 --> 01:11:27,549
+Every failure is a ProviderError,
+which remembers the provider's name.
+
+1060
+01:11:27,899 --> 01:11:32,240
+A class attribute, retryable,
+says whether trying again can help.
+
+1061
+01:11:32,590 --> 01:11:33,926
+False by default.
+
+1062
+01:11:34,526 --> 01:11:40,445
+RateLimited is retryable, and carries
+the retry after value the provider sent, if
+
+1063
+01:11:40,445 --> 01:11:40,737
+any.
+
+1064
+01:11:41,337 --> 01:11:44,266
+Timeout and ServerError are retryable too.
+
+1065
+01:11:44,616 --> 01:11:46,750
+BadRequest, further down, is not.
+
+1066
+01:11:47,100 --> 01:11:52,352
+The rest of the code just checks err
+dot retryable, and never needs to know which
+
+1067
+01:11:52,352 --> 01:11:53,389
+provider failed.
+
+1068
+01:11:55,189 --> 01:12:01,918
+The ModelClient protocol from lesson
+five, now async, taking a request and returning
+
+1069
+01:12:01,918 --> 01:12:02,559
+a reply.
+
+1070
+01:12:03,159 --> 01:12:08,876
+error from status maps any
+provider's HTTP status to one of our errors.
+
+1071
+01:12:09,226 --> 01:12:13,579
+Real adapters call this with
+the status they get from their SDK.
+
+1072
+01:12:14,179 --> 01:12:15,520
+And the fake provider.
+
+1073
+01:12:15,870 --> 01:12:21,494
+It's not a model: it has a script of
+outcomes, one per call, like four twenty-nine,
+
+1074
+01:12:21,494 --> 01:12:23,255
+five oh three, or timeout.
+
+1075
+01:12:23,605 --> 01:12:26,637
+After the script runs
+out, it answers normally.
+
+1076
+01:12:26,987 --> 01:12:31,353
+That makes every outage in the
+demos and tests exactly repeatable.
+
+1077
+01:12:31,953 --> 01:12:38,147
+Each call takes the next outcome, waits
+on the clock, and raises the matching error,
+
+1078
+01:12:38,147 --> 01:12:43,013
+exactly as a real adapter would
+after mapping its SDK's exception.
+
+1079
+01:12:44,813 --> 01:12:49,326
+One small trick makes the whole
+project testable: a clock object.
+
+1080
+01:12:49,676 --> 01:12:54,714
+The real clock uses monotonic
+time, and a real asyncio sleep.
+
+1081
+01:12:55,314 --> 01:12:58,775
+The fake clock just moves
+its time forward when you sleep.
+
+1082
+01:12:59,125 --> 01:13:04,889
+A thirty-second backoff takes no time at
+all, and every run prints the same numbers.
+
+1083
+01:13:05,239 --> 01:13:09,892
+This is the injected clock idea
+from lesson four, used everywhere.
+
+1084
+01:13:11,692 --> 01:13:17,441
+The retry policy: four attempts, a base
+of half a second, a cap of eight seconds,
+
+1085
+01:13:17,441 --> 01:13:22,126
+and the longest retry after
+we're willing to wait, thirty seconds.
+
+1086
+01:13:22,726 --> 01:13:26,372
+Backoff with full
+jitter, exactly as in lesson two.
+
+1087
+01:13:26,972 --> 01:13:29,012
+call with retry tries the call.
+
+1088
+01:13:29,362 --> 01:13:34,583
+If the error isn't retryable, or
+this was the last attempt, it re-raises.
+
+1089
+01:13:35,183 --> 01:13:39,318
+For a rate limit with retry
+after, the provider's wait wins.
+
+1090
+01:13:39,668 --> 01:13:44,942
+If it's longer than thirty seconds, we
+give up on this provider, so the chain can
+
+1091
+01:13:44,942 --> 01:13:47,676
+fall back instead of making the user wait.
+
+1092
+01:13:48,276 --> 01:13:53,276
+Then it reports the retry, for
+tracing, and sleeps on the injected clock.
+
+1093
+01:13:55,076 --> 01:14:00,450
+The breaker is the one from lesson
+four, now reading time from the clock object.
+
+1094
+01:14:00,800 --> 01:14:04,488
+The state is computed:
+closed, open, or half-open.
+
+1095
+01:14:05,088 --> 01:14:10,704
+before call raises CircuitOpen right
+away when the breaker is open, saying how many
+
+1096
+01:14:10,704 --> 01:14:11,855
+seconds are left.
+
+1097
+01:14:12,455 --> 01:14:16,752
+And record success and record
+failure work exactly as before.
+
+1098
+01:14:18,552 --> 01:14:23,865
+Now the heart of part one: the fallback
+chain, in the client's call tier method.
+
+1099
+01:14:24,465 --> 01:14:28,205
+For each provider in the
+tier, we ask its breaker first.
+
+1100
+01:14:28,555 --> 01:14:32,467
+If it's open, we record a
+skip, and move on without calling.
+
+1101
+01:14:33,067 --> 01:14:38,267
+Then we reserve budget, which is the
+next lesson, and make the call with retries.
+
+1102
+01:14:38,617 --> 01:14:41,053
+Every retry becomes a trace event.
+
+1103
+01:14:41,653 --> 01:14:46,965
+If the provider still fails after its
+retries, we tell the breaker, record a
+
+1104
+01:14:46,965 --> 01:14:50,810
+fallback event, and try
+the next provider in the chain.
+
+1105
+01:14:51,410 --> 01:14:55,318
+On success, we reset the
+breaker, add the cost, and trace it.
+
+1106
+01:14:55,668 --> 01:15:01,648
+And if every provider failed, we raise
+AllProvidersFailed, with every error inside.
+
+1107
+01:15:02,248 --> 01:15:08,181
+And one call means: a timeout around
+the provider, with asyncio's timeout error
+
+1108
+01:15:08,181 --> 01:15:11,786
+turned into our own
+Timeout, which is retryable.
+
+1109
+01:15:13,586 --> 01:15:14,524
+Let's run it.
+
+1110
+01:15:14,874 --> 01:15:20,434
+The rate limit scenario: the primary
+provider sends two four twenty-nines, the
+
+1111
+01:15:20,434 --> 01:15:23,001
+second with retry after two seconds.
+
+1112
+01:15:23,351 --> 01:15:28,792
+The client retries with a short jittered
+wait, then waits the full two seconds the
+
+1113
+01:15:28,792 --> 01:15:31,446
+provider asked for, and gets the answer.
+
+1114
+01:15:31,796 --> 01:15:34,642
+Simulated time: under three seconds.
+
+1115
+01:15:35,242 --> 01:15:36,410
+Now an outage.
+
+1116
+01:15:36,760 --> 01:15:39,843
+The primary returns
+five oh three on every call.
+
+1117
+01:15:40,193 --> 01:15:45,408
+The first request retries three
+times, falls back, and the backup answers.
+
+1118
+01:15:45,758 --> 01:15:50,197
+By the third request, the breaker
+has seen three failures, and opens.
+
+1119
+01:15:50,547 --> 01:15:55,545
+So the fourth request skips the
+primary instantly, with zero waiting, and goes
+
+1120
+01:15:55,545 --> 01:15:57,019
+straight to the backup.
+
+1121
+01:15:58,819 --> 01:15:59,976
+Pause and try.
+
+1122
+01:16:00,326 --> 01:16:02,861
+Run the outage demo with a different seed.
+
+1123
+01:16:03,211 --> 01:16:05,977
+Which numbers change,
+and which stay the same?
+
+1124
+01:16:06,327 --> 01:16:06,967
+Why?
+
+1125
+01:16:07,567 --> 01:16:08,955
+Predict, then run it.
+
+1126
+01:16:15,755 --> 01:16:19,655
+uv gives us init, add,
+sync, and run, with a lock file.
+
+1127
+01:16:20,255 --> 01:16:24,114
+One error set, where
+retryable decides what to retry.
+
+1128
+01:16:24,714 --> 01:16:29,465
+A scripted fake provider and a
+fake clock make every outage repeatable.
+
+1129
+01:16:30,065 --> 01:16:35,423
+And for each provider: check the
+breaker, call with retries, then fall back to the
+
+1130
+01:16:35,423 --> 01:16:35,749
+next.
+
+1131
+01:16:36,349 --> 01:16:42,063
+In part two: routing and escalation, the
+cache, the budget, tracing, the tests, and
+
+1132
+01:16:42,063 --> 01:16:43,371
+the module wrap-up.
+
+1133
+01:16:45,171 --> 01:16:46,272
+That's part one.
+
+1134
+01:16:46,622 --> 01:16:48,056
+See you in part two.
+
+1135
+01:16:49,881 --> 01:16:50,941
+Welcome back.
+
+1136
+01:16:51,291 --> 01:16:54,687
+The client already
+survives rate limits and outages.
+
+1137
+01:16:55,037 --> 01:17:00,986
+Now we make it efficient and observable:
+routing with escalation, a response cache,
+
+1138
+01:17:00,986 --> 01:17:03,925
+a hard budget, and a trace of every step.
+
+1139
+01:17:04,274 --> 01:17:09,017
+Then we test it, troubleshoot it,
+and wrap up the module with a quiz and a
+
+1140
+01:17:09,017 --> 01:17:09,657
+challenge.
+
+1141
+01:17:11,457 --> 01:17:14,211
+Here's ask, the method your agent calls.
+
+1142
+01:17:14,561 --> 01:17:18,128
+It's the whole flow of
+this module, in eighteen lines.
+
+1143
+01:17:18,728 --> 01:17:24,335
+It starts a trace with a fresh id, and
+routes the request to the small or the large
+
+1144
+01:17:24,335 --> 01:17:24,673
+tier.
+
+1145
+01:17:25,273 --> 01:17:26,341
+Then the cache.
+
+1146
+01:17:26,691 --> 01:17:29,280
+Same request, same tier, and still fresh?
+
+1147
+01:17:29,630 --> 01:17:31,415
+Answer from the cache, for free.
+
+1148
+01:17:32,015 --> 01:17:35,369
+Otherwise, call the tier's
+fallback chain from part one.
+
+1149
+01:17:35,719 --> 01:17:40,421
+If the small model's answer fails
+the check, escalate to the large tier.
+
+1150
+01:17:41,021 --> 01:17:46,178
+If even that fails the check, we give
+up with a clear error, rather than return
+
+1151
+01:17:46,178 --> 01:17:46,505
+junk.
+
+1152
+01:17:46,855 --> 01:17:49,461
+Otherwise we cache
+the answer and return it.
+
+1153
+01:17:51,261 --> 01:17:57,271
+The router from lesson six: a cheap rule,
+long prompts or hard words go to the large
+
+1154
+01:17:57,271 --> 01:17:57,629
+tier.
+
+1155
+01:17:58,229 --> 01:18:04,265
+And the check: plain answers must not
+be empty, and JSON requests must parse, and
+
+1156
+01:18:04,265 --> 01:18:06,054
+have every required key.
+
+1157
+01:18:07,854 --> 01:18:14,091
+The cache key is the tier plus every
+field of the request, as JSON with sorted keys,
+
+1158
+01:18:14,091 --> 01:18:18,471
+so the same request always
+gives the same key, then hashed.
+
+1159
+01:18:19,071 --> 01:18:24,999
+get counts hits and misses, removes
+expired entries, and marks cached replies, so
+
+1160
+01:18:24,999 --> 01:18:27,048
+callers and traces can tell.
+
+1161
+01:18:27,648 --> 01:18:30,635
+And when it's full,
+put drops the oldest entry.
+
+1162
+01:18:32,435 --> 01:18:34,429
+Now the budget, from lesson eight.
+
+1163
+01:18:34,779 --> 01:18:38,386
+Before every single call,
+we reserve the worst case.
+
+1164
+01:18:38,986 --> 01:18:44,921
+The worst case is the input tokens plus
+the maximum output tokens we allow, at this
+
+1165
+01:18:44,921 --> 01:18:45,922
+model's price.
+
+1166
+01:18:46,522 --> 01:18:51,975
+If spending that could push us over the
+budget, we trace a budget stop and refuse,
+
+1167
+01:18:51,975 --> 01:18:53,505
+before paying anything.
+
+1168
+01:18:53,855 --> 01:18:58,162
+The error says how much was
+spent, and what the next call could cost.
+
+1169
+01:18:59,962 --> 01:19:06,155
+Prices are per million tokens, separately
+for input and output, for fictional small,
+
+1170
+01:19:06,155 --> 01:19:07,924
+large, and local models.
+
+1171
+01:19:08,274 --> 01:19:12,146
+These are examples, not
+any provider's real price list.
+
+1172
+01:19:12,496 --> 01:19:14,752
+Put your provider's current prices here.
+
+1173
+01:19:15,352 --> 01:19:21,290
+And the cost of a call is input tokens
+times the input price, plus output tokens
+
+1174
+01:19:21,290 --> 01:19:22,998
+times the output price.
+
+1175
+01:19:24,798 --> 01:19:30,224
+When something goes wrong in production,
+the first question is always: what happened
+
+1176
+01:19:30,224 --> 01:19:31,257
+to this request?
+
+1177
+01:19:31,607 --> 01:19:32,926
+Tracing answers it.
+
+1178
+01:19:33,526 --> 01:19:39,356
+Every event records the request's trace
+id, the time since the request began, the
+
+1179
+01:19:39,356 --> 01:19:41,372
+event name, and its details.
+
+1180
+01:19:41,972 --> 01:19:48,043
+In production, write it as JSON, one
+object per line, which is easy to search and to
+
+1181
+01:19:48,043 --> 01:19:49,705
+send to any log system.
+
+1182
+01:19:50,305 --> 01:19:54,075
+For a terminal, a compact
+text format is easier to read.
+
+1183
+01:19:54,425 --> 01:19:56,095
+That's what the demos use.
+
+1184
+01:19:57,895 --> 01:20:01,062
+The normal scenario:
+the same question twice.
+
+1185
+01:20:01,412 --> 01:20:05,682
+The first is answered by the
+primary provider, for a tiny cost.
+
+1186
+01:20:06,032 --> 01:20:08,861
+The second is a cache hit, at zero cost.
+
+1187
+01:20:09,461 --> 01:20:16,174
+Escalation: a JSON task goes to the
+small tier, but the fake primary returns broken
+
+1188
+01:20:16,174 --> 01:20:16,578
+JSON.
+
+1189
+01:20:16,928 --> 01:20:23,091
+The check fails, the request escalates to
+the large tier, and we get valid JSON with
+
+1190
+01:20:23,091 --> 01:20:23,825
+both keys.
+
+1191
+01:20:24,425 --> 01:20:26,801
+And the budget: five cents for the run.
+
+1192
+01:20:27,151 --> 01:20:30,378
+The first question costs
+a tiny fraction of a cent.
+
+1193
+01:20:30,728 --> 01:20:36,296
+The second asks the large model for up
+to four thousand output tokens, about six
+
+1194
+01:20:36,296 --> 01:20:37,966
+cents in the worst case.
+
+1195
+01:20:38,316 --> 01:20:43,492
+So the client refuses before paying,
+and the command exits with status one.
+
+1196
+01:20:45,292 --> 01:20:51,738
+And with dash dash json, the same trace
+comes out as JSON lines, ready for a log
+
+1197
+01:20:51,738 --> 01:20:52,302
+system.
+
+1198
+01:20:52,652 --> 01:20:58,440
+Every line carries the trace id, so you
+can pull out one request's whole story with
+
+1199
+01:20:58,440 --> 01:20:59,556
+a single search.
+
+1200
+01:21:01,356 --> 01:21:07,562
+Reliability code must be tested, because
+the failures it handles are rare in normal
+
+1201
+01:21:07,562 --> 01:21:07,861
+use.
+
+1202
+01:21:08,211 --> 01:21:11,705
+Thanks to the fakes, every
+failure is easy to produce.
+
+1203
+01:21:12,305 --> 01:21:18,033
+failing builds a call that raises the
+errors we give it, in order, then succeeds.
+
+1204
+01:21:18,383 --> 01:21:20,118
+It also counts the calls.
+
+1205
+01:21:20,718 --> 01:21:24,557
+run uses a fake clock, so
+the tests never really wait.
+
+1206
+01:21:25,157 --> 01:21:29,024
+This test proves a bad
+request is tried exactly once.
+
+1207
+01:21:29,624 --> 01:21:35,463
+And these two prove that retry after is
+respected, and that a two-minute retry after
+
+1208
+01:21:35,463 --> 01:21:39,217
+is not waited for, so the
+chain can fall back instead.
+
+1209
+01:21:41,017 --> 01:21:46,493
+For the whole client, make builds one
+with scripted fake providers and a fake clock,
+
+1210
+01:21:46,493 --> 01:21:50,014
+and sends the trace to a
+string, so tests can read it.
+
+1211
+01:21:50,614 --> 01:21:56,527
+This test checks the happy path, the
+cache hit, and that every log line is valid
+
+1212
+01:21:56,527 --> 01:21:58,079
+JSON with a trace id.
+
+1213
+01:21:58,679 --> 01:22:03,983
+And this one scripts four five oh
+threes on the first provider, and checks three
+
+1214
+01:22:03,983 --> 01:22:07,961
+retries, a fallback, and an
+answer from the second provider.
+
+1215
+01:22:09,761 --> 01:22:13,715
+The whole suite: fifty one
+tests, in a fraction of a second.
+
+1216
+01:22:14,065 --> 01:22:19,676
+Outages, rate limits, breakers,
+escalations and budgets, all tested without a
+
+1217
+01:22:19,676 --> 01:22:21,716
+network and without waiting.
+
+1218
+01:22:22,316 --> 01:22:27,454
+And mypy in strict mode finds no
+issues in the fourteen source files.
+
+1219
+01:22:29,254 --> 01:22:35,172
+If everything takes forever during an
+outage, your retries have no cap or limit, or
+
+1220
+01:22:35,172 --> 01:22:36,883
+the timeout is too long.
+
+1221
+01:22:37,233 --> 01:22:38,486
+Check the policy.
+
+1222
+01:22:39,086 --> 01:22:40,344
+Still rate limited?
+
+1223
+01:22:40,694 --> 01:22:42,232
+Too many calls in flight.
+
+1224
+01:22:42,582 --> 01:22:46,260
+Lower the semaphore
+size, and respect retry after.
+
+1225
+01:22:46,860 --> 01:22:52,976
+A breaker that never closes usually has
+no half-open trial, or counts four hundreds
+
+1226
+01:22:52,976 --> 01:22:53,860
+as failures.
+
+1227
+01:22:54,460 --> 01:22:59,855
+And wrong cached answers mean the key
+is missing a field: the model, the system
+
+1228
+01:22:59,855 --> 01:23:02,109
+prompt, a parameter, or the user.
+
+1229
+01:23:03,909 --> 01:23:05,215
+Module recap.
+
+1230
+01:23:05,565 --> 01:23:10,696
+Classify failures, retry the
+temporary ones, and never the permanent ones.
+
+1231
+01:23:11,296 --> 01:23:17,499
+Use backoff, jitter, limits and
+timeouts, and a semaphore plus retry after for rate
+
+1232
+01:23:17,499 --> 01:23:18,022
+limits.
+
+1233
+01:23:18,622 --> 01:23:23,701
+A circuit breaker per provider, and
+a fallback chain behind one interface.
+
+1234
+01:23:24,301 --> 01:23:30,507
+Route between small and large models,
+escalate on failed checks, cache, and trim the
+
+1235
+01:23:30,507 --> 01:23:31,098
+context.
+
+1236
+01:23:31,698 --> 01:23:36,974
+And reserve budget before every call,
+trace every attempt, and test it all with
+
+1237
+01:23:36,974 --> 01:23:37,375
+fakes.
+
+1238
+01:23:39,175 --> 01:23:41,071
+Module quiz, question one.
+
+1239
+01:23:41,421 --> 01:23:43,821
+Which of these errors
+should the client retry?
+
+1240
+01:23:50,021 --> 01:23:51,145
+Five oh three.
+
+1241
+01:23:51,495 --> 01:23:53,521
+It's a temporary server problem.
+
+1242
+01:23:53,871 --> 01:23:56,656
+The others mean the
+request itself is wrong.
+
+1243
+01:23:58,456 --> 01:23:59,546
+Question two.
+
+1244
+01:23:59,896 --> 01:24:02,975
+Why add random jitter
+to exponential backoff?
+
+1245
+01:24:09,175 --> 01:24:13,744
+To stop many clients retrying at
+the same moment, the thundering herd.
+
+1246
+01:24:15,544 --> 01:24:16,675
+Question three.
+
+1247
+01:24:17,025 --> 01:24:18,883
+A provider's breaker is open.
+
+1248
+01:24:19,233 --> 01:24:21,905
+What does the client
+do with the next request?
+
+1249
+01:24:28,105 --> 01:24:31,806
+It skips that provider, and
+tries the next one in the chain.
+
+1250
+01:24:33,606 --> 01:24:34,720
+Question four.
+
+1251
+01:24:35,070 --> 01:24:37,744
+When does the client use the large model?
+
+1252
+01:24:43,944 --> 01:24:49,093
+When the router says the task is hard,
+or when the small model's answer fails the
+
+1253
+01:24:49,093 --> 01:24:49,475
+check.
+
+1254
+01:24:51,275 --> 01:24:52,639
+And question five.
+
+1255
+01:24:52,989 --> 01:24:56,276
+How does the client make sure
+a call can't break the budget?
+
+1256
+01:25:02,476 --> 01:25:08,570
+It reserves the worst-case cost, input
+plus maximum output tokens, before each call,
+
+1257
+01:25:08,570 --> 01:25:11,472
+and refuses if it could pass the budget.
+
+1258
+01:25:13,272 --> 01:25:16,752
+If you want to go further,
+here's your extension challenge.
+
+1259
+01:25:17,102 --> 01:25:20,808
+Pick one or more, and write
+the code and a test for each.
+
+1260
+01:25:21,408 --> 01:25:27,283
+Write a real adapter for one
+provider's SDK, and map its errors with error from
+
+1261
+01:25:27,283 --> 01:25:27,803
+status.
+
+1262
+01:25:28,403 --> 01:25:32,347
+Add ask many, which runs
+many requests with a semaphore.
+
+1263
+01:25:32,947 --> 01:25:37,317
+Use the context helpers to trim
+a prompt that's over a token limit.
+
+1264
+01:25:37,917 --> 01:25:43,721
+Or count calls, retries, fallbacks and
+cache hits per provider, and print a summary.
+
+1265
+01:25:45,521 --> 01:25:49,117
+These are the official
+documents for everything we used.
+
+1266
+01:25:49,467 --> 01:25:55,129
+Each provider's rate limits, errors,
+and prices change over time, so always check
+
+1267
+01:25:55,129 --> 01:25:56,457
+their current docs.
+
+1268
+01:25:56,807 --> 01:26:02,186
+Links are in the description, and the
+full source code is in the course repository.
+
+1269
+01:26:08,786 --> 01:26:10,795
+That's Module 7 complete.
+
+1270
+01:26:11,145 --> 01:26:16,892
+Your agents can now survive rate
+limits, outages, and bad answers, and they keep
+
+1271
+01:26:16,892 --> 01:26:18,760
+their costs under control.
+
+1272
+01:26:19,110 --> 01:26:24,831
+In Module 8, you'll connect agents to
+tools and data in a standard way, with the
+
+1273
+01:26:24,831 --> 01:26:29,766
+Model Context Protocol, and build
+a restricted file assistant server.
+
+1274
+01:26:30,116 --> 01:26:31,058
+See you there.

@@ -125,7 +125,27 @@ Source of truth: `COURSE_MANIFEST.json` (update only with `tools/manifest.py`, a
   audio and studio audio deleted (rebuild with `python tools/build_lesson.py 0 all` and
   `python tools/module.py render 0`; the voice cache is kept).
 
-## Next: Module 7: Reliable and Efficient Agents (project: Resilient API Agent)
+## Module 7: Reliable and Efficient Agents: COMPLETED (2026-11-26)
+
+- **English** narration (Kokoro `am_michael`, beginner pacing), English captions. Theme: **Blueprint**
+  (blueprint-navy page, cyan primary, amber highlights, coral failures); see the theme register.
+- 10 lessons; full video 1:26:31, 96 chapters, 1274 captions. Validation 95/95.
+- Project: Resilient API Agent (`project/resilient-agent/`): routing small/large, response cache,
+  retries with full-jitter backoff and retry-after, a circuit breaker per provider, a fallback chain
+  ending in a local model, escalation on failed checks, worst-case budget reservation, and a trace of
+  every attempt (text or `--json`). Injected FakeClock and scripted fake providers: no API key, no real
+  waiting. 51 tests, mypy --strict clean; set up with uv (first module using uv).
+- Provider code for Anthropic, OpenAI, Gemini and Ollama is shown as labelled sketches; every run in the
+  videos uses fakes named fake-openai, fake-gemini, fake-claude, fake-ollama.
+- Sound effects are synthesized: the recorded set (`shared/sfx/`) was not available in this session.
+- Four-part upload: Part 1 lessons 1-3 (26:02), Part 2 lessons 4-6 (25:12), Part 3 lessons 7-8
+  (16:18), Part 4 lessons 9-10 (18:58). Joined part videos and captions in `parts/` (mp4 not in git);
+  packaging in `youtube.md` and `parts/part-N-youtube.md`; ChatGPT prompts for titles, descriptions and
+  thumbnails in `youtube-chatgpt-prompts.md`.
+- `tools/youtube.py`: a lesson's opening chapter now replaces a "Next up" chapter less than 10 s before
+  it, so every lesson keeps its heading in the chapter list.
+
+## Next: Module 8: Model Context Protocol (MCP) (project: Restricted File Assistant MCP Server)
 
 All scripts follow `TEACHING_STYLE.md` (the learner's brief): What → Why → How → Where → Practice,
 real-life analogies, line-by-line code with dry runs, an interview section, and practice at the end.

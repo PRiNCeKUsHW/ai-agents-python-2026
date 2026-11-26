@@ -12,6 +12,7 @@
 | 2–6 | Paper (Modules 2–6); Module 1's English original used Agent Console | warm off-white page, dark ink | made before the per-module rule |
 | 0 | Terminal Night | GitHub-dark page, terminal green prompt, Git orange highlights | the module teaches the terminal, venv and Git |
 | 1 (Hinglish remake) | Python Notebook | cool blue-white notebook page, Python blue primary, Python yellow highlights, dark navy code cells | the module is pure Python |
+| 7 | Blueprint | deep blueprint-navy page, cyan primary, amber highlights, coral for failures | the module is about engineering reliable systems: drawn like an engineer's blueprint |
 | next | (new, not yet chosen) | must differ from everything above | chosen from the module's syllabus |
 
 Chosen for an international developer audience watching long technical lessons: a calm, dark,

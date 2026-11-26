@@ -35,17 +35,17 @@ Modules 4–6 (agents, tools, memory) or equivalent Python with `asyncio`. No AP
 | # | Lesson | Length | Script |
 |---|---|---|---|
 | 1 | Why Agents Fail in Production: Errors, Slow Calls and Rate Limits (429) | 9:22 | `scripts/lesson-01.yaml` |
-| 2 | Retries Done Right: Exponential Backoff, Jitter and Timeouts | – | `scripts/lesson-02.yaml` |
-| 3 | Rate-Limit-Aware Concurrency: Many Calls Without Getting Blocked | – | `scripts/lesson-03.yaml` |
-| 4 | Circuit Breakers: Stop Calling a Service That Is Down | – | `scripts/lesson-04.yaml` |
-| 5 | Fallbacks and Other Providers: OpenAI, Gemini and a Local Model with Ollama | – | `scripts/lesson-05.yaml` |
-| 6 | Choosing and Routing Models: Small vs Large, Cost vs Quality | – | `scripts/lesson-06.yaml` |
-| 7 | Caching: Response Caches and Prompt Caching | – | `scripts/lesson-07.yaml` |
-| 8 | Context Engineering: What Goes In, What Stays Out | – | `scripts/lesson-08.yaml` |
-| 9 | Project, Part 1: Resilient API Agent, Retry, Breaker and Fallback Chain (setup with uv) | – | `scripts/lesson-09.yaml` |
-| 10 | Project, Part 2: Budgets, Logging, Tracing, Tests and Wrap-up | – | `scripts/lesson-10.yaml` |
+| 2 | Retries Done Right: Exponential Backoff, Jitter and Timeouts | 8:47 | `scripts/lesson-02.yaml` |
+| 3 | Rate-Limit-Aware Concurrency: Many Calls Without Getting Blocked | 7:52 | `scripts/lesson-03.yaml` |
+| 4 | Circuit Breakers: Stop Calling a Service That Is Down | 7:59 | `scripts/lesson-04.yaml` |
+| 5 | Fallbacks and Other Providers: OpenAI, Gemini and a Local Model with Ollama | 9:27 | `scripts/lesson-05.yaml` |
+| 6 | Choosing and Routing Models: Small vs Large, Cost vs Quality | 7:46 | `scripts/lesson-06.yaml` |
+| 7 | Caching: Response Caches and Prompt Caching | 8:03 | `scripts/lesson-07.yaml` |
+| 8 | Context Engineering: What Goes In, What Stays Out | 8:15 | `scripts/lesson-08.yaml` |
+| 9 | Project, Part 1: Resilient API Agent, Retry, Breaker and Fallback Chain (setup with uv) | 9:14 | `scripts/lesson-09.yaml` |
+| 10 | Project, Part 2: Budgets, Logging, Tracing, Tests and Wrap-up | 9:42 | `scripts/lesson-10.yaml` |
 
-Plan: [lesson-plan.md](lesson-plan.md). YouTube: **four parts** (lessons 1–3, 4–6, 7–8, 9–10), with
+Full module 1:26:31. Plan: [lesson-plan.md](lesson-plan.md). YouTube: **four parts** (lessons 1–3, 26:02; 4–6, 25:12; 7–8, 16:18; 9–10, 18:58), with
 titles, descriptions and chapters in [youtube.md](youtube.md), and ChatGPT prompts for titles,
 descriptions and thumbnails in [youtube-chatgpt-prompts.md](youtube-chatgpt-prompts.md).
 

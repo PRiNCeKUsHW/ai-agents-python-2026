@@ -167,3 +167,26 @@ in brackets. New terms are added with each module.
 | **turn** [6] | One exchange that starts with the user's own words; it may include tool calls and results. |
 | **upsert** [6] | Insert a row, or update it if it already exists (`INSERT ... ON CONFLICT DO UPDATE`). |
 | **user isolation** [6] | Every row has a user id and every query filters by it, so users never see each other's data. |
+
+## Reliability and cost
+
+| Term | Meaning |
+|---|---|
+| **budget reservation** [7] | Before each call, reserving its worst-case cost (input + max output tokens × price) and refusing if it could pass the budget. |
+| **circuit breaker** [7] | A switch in front of a provider: after N failures in a row it opens and calls are skipped; after a reset time one trial call is allowed. |
+| **closed / open / half-open** [7] | The three breaker states: calls go through; calls are skipped; one trial call decides whether to close or open again. |
+| **concurrency limit** [7] | The most calls allowed in flight at once, usually enforced with `asyncio.Semaphore`. |
+| **context engineering** [7] | Choosing what goes into the prompt (and in what order) so the model gets what it needs and nothing more. |
+| **escalation** [7] | Retrying a task on a larger model when the small model's answer fails a check. |
+| **exponential backoff** [7] | Waiting longer after each failure (0.5 s, 1 s, 2 s, 4 s …), up to a cap. |
+| **fallback chain** [7] | An ordered list of providers; if one fails, the next one is tried. |
+| **full jitter** [7] | Choosing a random wait between 0 and the backoff time, so clients don't retry at the same moment. |
+| **idempotency key** [7] | A unique id sent with a request so the server ignores a repeat of it (e.g. a payment that must not happen twice). |
+| **model routing** [7] | Sending each task to a suitable model, e.g. easy ones to a small cheap model and hard ones to a large one. |
+| **prompt caching** [7] | The provider reuses work for a long prompt prefix that is the same in every request, making it cheaper and faster. |
+| **rate limit (HTTP 429)** [7] | The provider's cap on requests or tokens per minute; going over returns 429, often with a `retry-after` header. |
+| **response cache** [7] | Your own store of answers keyed by the request, so a repeated question isn't paid for twice; entries expire after a TTL. |
+| **thundering herd** [7] | Many clients that failed together all retrying at the same moment and overloading the service again. |
+| **timeout** [7] | The longest you wait for a call before treating it as failed. |
+| **tracing** [7] | Recording each step of a request (retries, fallbacks, cache hits, cost) with a request id so you can see what happened. |
+| **TTL (time to live)** [7] | How long a cached entry stays valid before it's thrown away. |

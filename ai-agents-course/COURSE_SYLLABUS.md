@@ -17,7 +17,7 @@ Canonical syllabus. Modules are produced in order, one per request. Every module
 | 4 | AI Agent Architecture | Smart Calculator Agent | 6 | Completed |
 | 5 | Tool Calling and Function Execution | Personal Productivity Agent | 7 | Completed |
 | 6 | Agent Memory and Conversation State | Persistent AI Study Companion | 7 | Completed |
-| 7 | Reliable and Efficient Agents | Resilient API Agent | 10 | Planned |
+| 7 | Reliable and Efficient Agents | Resilient API Agent | 10 | Completed |
 | 8 | Model Context Protocol (MCP) | Restricted File Assistant MCP Server | 8 | Planned |
 | 9 | Embeddings and Vector Search | Semantic Search Engine | 7 | Planned |
 | 10 | Retrieval-Augmented Generation (RAG) | Chat With Your PDFs + Ask Your Database | 11 | Planned |
