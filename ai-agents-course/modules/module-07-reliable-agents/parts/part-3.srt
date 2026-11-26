@@ -1,0 +1,1085 @@
+1
+00:00:00,900 --> 00:00:06,129
+The fastest, cheapest, and most
+reliable model call is the one you never make.
+
+2
+00:00:06,479 --> 00:00:12,011
+In this lesson you'll learn two kinds of
+caching: a response cache in your own code,
+
+3
+00:00:12,011 --> 00:00:15,633
+and prompt caching offered
+by the providers themselves.
+
+4
+00:00:17,433 --> 00:00:21,984
+You will build a response cache,
+with a stable key and a time to live.
+
+5
+00:00:22,584 --> 00:00:25,689
+Decide what's safe to
+cache, and what never is.
+
+6
+00:00:26,289 --> 00:00:30,128
+Explain provider prompt
+caching, and when it saves money.
+
+7
+00:00:30,728 --> 00:00:32,281
+And measure your cache hits.
+
+8
+00:00:34,081 --> 00:00:39,079
+Think of a help desk that gets asked
+about opening hours fifty times a day.
+
+9
+00:00:39,429 --> 00:00:45,254
+Sooner or later they write the answer
+on a FAQ sheet, and the next person gets it
+
+10
+00:00:45,254 --> 00:00:47,842
+instantly, without bothering anyone.
+
+11
+00:00:48,192 --> 00:00:51,550
+But when the hours
+change, the sheet must be updated.
+
+12
+00:00:51,900 --> 00:00:53,900
+That's what a time to live is for.
+
+13
+00:00:55,700 --> 00:01:01,709
+Here's a response cache, in front of a
+fake model that takes point three seconds per
+
+14
+00:01:01,709 --> 00:01:04,498
+call, standing in for a slow, paid API.
+
+15
+00:01:05,098 --> 00:01:09,926
+The fake model counts every call,
+so we can see how many we'd pay for.
+
+16
+00:01:10,526 --> 00:01:15,290
+The cache is a dictionary from a key
+to the time we saved the answer, and the
+
+17
+00:01:15,290 --> 00:01:15,723
+answer.
+
+18
+00:01:16,073 --> 00:01:17,929
+The time to live is ten minutes.
+
+19
+00:01:18,529 --> 00:01:24,084
+The key is a hash of everything that
+changes the answer: the model, the prompt, and
+
+20
+00:01:24,084 --> 00:01:25,155
+the temperature.
+
+21
+00:01:25,505 --> 00:01:28,908
+Leave one out, and you'll
+return the wrong cached answer.
+
+22
+00:01:29,508 --> 00:01:31,618
+If there's a fresh entry, return it.
+
+23
+00:01:31,968 --> 00:01:36,157
+Otherwise call the model, and
+store the answer with the current time.
+
+24
+00:01:36,757 --> 00:01:37,944
+Four questions.
+
+25
+00:01:38,294 --> 00:01:40,954
+The first is a miss, point three seconds.
+
+26
+00:01:41,304 --> 00:01:43,330
+The second is a hit, instant.
+
+27
+00:01:43,680 --> 00:01:48,930
+The third differs only in a lowercase
+w, so it's a different key, and a miss.
+
+28
+00:01:49,280 --> 00:01:50,718
+The fourth is a hit.
+
+29
+00:01:51,068 --> 00:01:53,271
+Two paid calls for four questions.
+
+30
+00:01:55,071 --> 00:01:56,227
+Pause and try.
+
+31
+00:01:56,577 --> 00:02:00,323
+Normalise the prompt before
+hashing, with strip and lower.
+
+32
+00:02:00,673 --> 00:02:02,298
+How many paid calls now?
+
+33
+00:02:02,648 --> 00:02:04,852
+Then set the time to live to zero.
+
+34
+00:02:05,452 --> 00:02:06,841
+Predict, then run it.
+
+35
+00:02:13,641 --> 00:02:15,004
+What's safe to cache?
+
+36
+00:02:15,354 --> 00:02:21,524
+Questions with stable answers,
+embeddings of the same text, summaries of a document
+
+37
+00:02:21,524 --> 00:02:26,654
+that hasn't changed, and
+deterministic tasks run at temperature zero.
+
+38
+00:02:27,254 --> 00:02:28,875
+And what should you never cache?
+
+39
+00:02:29,225 --> 00:02:31,428
+Answers that depend on live data.
+
+40
+00:02:31,778 --> 00:02:37,559
+Private answers that might leak to
+another user, so include the user in the key, or
+
+41
+00:02:37,559 --> 00:02:38,395
+don't cache.
+
+42
+00:02:38,745 --> 00:02:41,664
+Creative tasks,
+where variety is the point.
+
+43
+00:02:42,014 --> 00:02:42,961
+And errors.
+
+44
+00:02:43,311 --> 00:02:45,338
+A cached failure is still a failure.
+
+45
+00:02:47,138 --> 00:02:51,102
+Now the second kind: prompt
+caching, done by the provider.
+
+46
+00:02:51,452 --> 00:02:57,212
+Many of your requests start with the
+same long prefix: a big system prompt, tool
+
+47
+00:02:57,212 --> 00:02:59,588
+definitions, or a whole handbook.
+
+48
+00:02:59,938 --> 00:03:04,127
+With prompt caching, the
+provider processes that prefix once.
+
+49
+00:03:04,477 --> 00:03:10,011
+Later requests that start with exactly
+the same prefix read it from the cache, which
+
+50
+00:03:10,011 --> 00:03:11,460
+is cheaper and faster.
+
+51
+00:03:11,810 --> 00:03:17,048
+And unlike a response cache, the
+question at the end can be different every time.
+
+52
+00:03:18,848 --> 00:03:21,800
+Here's what it looks
+like with the Anthropic API.
+
+53
+00:03:22,150 --> 00:03:24,584
+It's a sketch: it needs a key to run.
+
+54
+00:03:24,934 --> 00:03:28,871
+Other providers offer prompt
+caching too, some automatically.
+
+55
+00:03:29,221 --> 00:03:33,256
+Check your provider's docs for
+the details and the minimum length.
+
+56
+00:03:33,856 --> 00:03:38,598
+A long handbook, thousands of
+tokens, identical in every request.
+
+57
+00:03:39,198 --> 00:03:44,639
+The system prompt is a list of blocks,
+and cache control on the handbook block marks
+
+58
+00:03:44,639 --> 00:03:46,648
+the end of the prefix to cache.
+
+59
+00:03:46,998 --> 00:03:49,102
+Everything up to that point is cached.
+
+60
+00:03:49,702 --> 00:03:54,821
+The user's question comes after the
+cached part, so it can change every time.
+
+61
+00:03:55,421 --> 00:04:00,894
+And the usage tells you what happened:
+tokens written to the cache on the first
+
+62
+00:04:00,894 --> 00:04:06,367
+call, tokens read from the cache on
+later calls, and the uncached input tokens.
+
+63
+00:04:06,717 --> 00:04:11,916
+Cache reads are billed at a fraction of
+the normal input price, which is where the
+
+64
+00:04:11,916 --> 00:04:13,058
+savings come from.
+
+65
+00:04:14,858 --> 00:04:16,844
+Two caches, side by side.
+
+66
+00:04:17,194 --> 00:04:19,515
+A response cache lives in your code.
+
+67
+00:04:19,865 --> 00:04:22,011
+Prompt caching lives at the provider.
+
+68
+00:04:22,611 --> 00:04:24,975
+A response cache saves the whole call.
+
+69
+00:04:25,325 --> 00:04:29,294
+Prompt caching saves the
+processing of the repeated prefix.
+
+70
+00:04:29,894 --> 00:04:33,259
+A response cache needs
+exactly the same request.
+
+71
+00:04:33,609 --> 00:04:37,220
+Prompt caching only needs
+exactly the same beginning.
+
+72
+00:04:37,820 --> 00:04:43,667
+So a response cache is best for repeated
+questions, and prompt caching is best for
+
+73
+00:04:43,667 --> 00:04:47,446
+long system prompts, tool
+definitions, and documents.
+
+74
+00:04:48,046 --> 00:04:49,477
+They work well together.
+
+75
+00:04:49,827 --> 00:04:55,442
+And one practical tip for prompt
+caching: put the stable content first, and the
+
+76
+00:04:55,442 --> 00:04:57,006
+changing content last.
+
+77
+00:04:57,356 --> 00:05:02,404
+Anything that changes early in the
+prompt breaks the cache for everything after it.
+
+78
+00:05:04,204 --> 00:05:05,345
+Interview corner.
+
+79
+00:05:05,695 --> 00:05:08,295
+First: what goes
+into a response cache key?
+
+80
+00:05:10,895 --> 00:05:16,328
+Everything that changes the answer:
+the model, the full prompt, temperature and
+
+81
+00:05:16,328 --> 00:05:21,348
+other parameters, tool definitions,
+and the user, if answers are private.
+
+82
+00:05:21,698 --> 00:05:23,557
+Hash it for a fixed-length key.
+
+83
+00:05:23,907 --> 00:05:29,540
+The trap: keying only on the question,
+so different models or users share answers.
+
+84
+00:05:30,139 --> 00:05:34,208
+Second: how does provider prompt
+caching differ from a response cache?
+
+85
+00:05:36,808 --> 00:05:42,684
+Prompt caching reuses the provider's
+processing of an identical prefix, so different
+
+86
+00:05:42,684 --> 00:05:46,601
+questions after the same
+long system prompt get cheaper.
+
+87
+00:05:46,951 --> 00:05:51,496
+A response cache returns a
+stored answer for an identical request.
+
+88
+00:05:51,846 --> 00:05:57,474
+The trap: a timestamp at the start of
+the system prompt, which changes the prefix
+
+89
+00:05:57,474 --> 00:05:58,238
+every time.
+
+90
+00:05:58,838 --> 00:06:01,132
+Third: how do you know a cache is helping?
+
+91
+00:06:03,732 --> 00:06:09,594
+Measure the hit rate, hits divided by
+lookups, plus the saved cost and latency, and
+
+92
+00:06:09,594 --> 00:06:11,288
+watch for stale answers.
+
+93
+00:06:11,638 --> 00:06:15,567
+A cache with a two percent hit
+rate is complexity for nothing.
+
+94
+00:06:15,917 --> 00:06:18,770
+The trap: adding a
+cache and never measuring it.
+
+95
+00:06:20,570 --> 00:06:21,676
+Practice time.
+
+96
+00:06:22,276 --> 00:06:25,669
+First: print the cache hit
+rate at the end of cache demo.
+
+97
+00:06:26,269 --> 00:06:31,585
+Second: add a maximum number of items,
+and drop the oldest entry when it's full.
+
+98
+00:06:32,185 --> 00:06:34,580
+Third: add a user id to the key.
+
+99
+00:06:34,930 --> 00:06:37,110
+Two users ask the same question.
+
+100
+00:06:37,460 --> 00:06:40,395
+How many paid calls
+now, and when is that right?
+
+101
+00:06:40,995 --> 00:06:45,847
+And a scenario: an agent answers
+questions from a twenty page handbook.
+
+102
+00:06:46,197 --> 00:06:48,241
+Where would you use each kind of cache?
+
+103
+00:06:56,041 --> 00:06:56,899
+Quick check.
+
+104
+00:06:57,249 --> 00:07:00,322
+Which answer should not be
+stored in a response cache?
+
+105
+00:07:06,522 --> 00:07:07,962
+The current stock price.
+
+106
+00:07:08,312 --> 00:07:12,044
+Live data changes, so a
+cached answer would be wrong.
+
+107
+00:07:13,844 --> 00:07:15,023
+Second question.
+
+108
+00:07:15,373 --> 00:07:19,583
+For prompt caching, where should
+the changing parts of a prompt go?
+
+109
+00:07:25,783 --> 00:07:28,103
+At the end, after the stable prefix.
+
+110
+00:07:29,903 --> 00:07:35,295
+A response cache keys on everything
+that changes the answer, with a time to live.
+
+111
+00:07:35,895 --> 00:07:40,492
+Never cache live data,
+private data across users, or errors.
+
+112
+00:07:41,092 --> 00:07:45,738
+Prompt caching reuses a long,
+identical prefix at the provider.
+
+113
+00:07:46,338 --> 00:07:51,589
+Put stable content first and changing
+content last, and measure your hit rates.
+
+114
+00:07:52,189 --> 00:07:55,382
+Next: deciding what
+goes into the context at all.
+
+115
+00:07:55,732 --> 00:07:57,218
+Context engineering.
+
+116
+00:07:59,018 --> 00:08:00,329
+That's lesson seven.
+
+117
+00:08:00,679 --> 00:08:02,212
+See you in the next one.
+
+118
+00:08:04,036 --> 00:08:09,522
+Every token you send costs money and
+time, and too much irrelevant text makes
+
+119
+00:08:09,522 --> 00:08:11,374
+answers worse, not better.
+
+120
+00:08:11,724 --> 00:08:17,906
+Agents are especially at risk: tool
+results, search pages, and logs pile up in the
+
+121
+00:08:17,906 --> 00:08:18,886
+context fast.
+
+122
+00:08:19,236 --> 00:08:24,728
+Context engineering is deciding what
+goes in, in what order, and what stays out.
+
+123
+00:08:26,528 --> 00:08:30,421
+You will count tokens before
+a call, and estimate its cost.
+
+124
+00:08:31,021 --> 00:08:35,366
+Trim large tool results,
+without losing the important parts.
+
+125
+00:08:35,966 --> 00:08:39,814
+Order content well:
+instructions first, the question last.
+
+126
+00:08:40,414 --> 00:08:43,794
+And enforce token and
+cost budgets per request.
+
+127
+00:08:45,594 --> 00:08:47,998
+Think of packing a cabin bag for a flight.
+
+128
+00:08:48,348 --> 00:08:52,036
+There's a weight limit, so you
+don't throw in your whole wardrobe.
+
+129
+00:08:52,386 --> 00:08:57,424
+You pack what this trip needs, put the
+important things where you can reach them,
+
+130
+00:08:57,424 --> 00:08:59,103
+and leave the rest at home.
+
+131
+00:08:59,453 --> 00:09:03,686
+Go over the limit, and you pay
+extra, or get turned away at the gate.
+
+132
+00:09:05,486 --> 00:09:07,881
+Why isn't more context always better?
+
+133
+00:09:08,231 --> 00:09:09,288
+First, cost.
+
+134
+00:09:09,638 --> 00:09:15,396
+You pay for every input token, and an
+agent loop sends the context again on every
+
+135
+00:09:15,396 --> 00:09:15,752
+step.
+
+136
+00:09:16,352 --> 00:09:17,539
+Second, speed.
+
+137
+00:09:17,889 --> 00:09:20,249
+Long inputs take longer to process.
+
+138
+00:09:20,850 --> 00:09:22,018
+Third, quality.
+
+139
+00:09:22,368 --> 00:09:28,050
+Important details get lost in a sea of
+irrelevant text, especially in the middle of
+
+140
+00:09:28,050 --> 00:09:29,009
+a long prompt.
+
+141
+00:09:29,609 --> 00:09:31,167
+And fourth, hard limits.
+
+142
+00:09:31,517 --> 00:09:35,947
+Past the model's context
+window, the request is simply rejected.
+
+143
+00:09:37,747 --> 00:09:39,056
+Two small helpers.
+
+144
+00:09:39,406 --> 00:09:45,290
+A rough token count, about four
+characters per token for English text, and the
+
+145
+00:09:45,290 --> 00:09:51,175
+worst-case cost of a call: the input
+tokens, plus the maximum number of output
+
+146
+00:09:51,175 --> 00:09:52,382
+tokens we allow.
+
+147
+00:09:52,732 --> 00:09:55,787
+Example prices, not a real price list.
+
+148
+00:09:56,387 --> 00:10:01,800
+trim keeps the start and the end of a
+large text, drops the middle, and says how
+
+149
+00:10:01,800 --> 00:10:05,725
+much was dropped, so the
+model knows something is missing.
+
+150
+00:10:06,075 --> 00:10:11,607
+The start and the end are where logs and
+documents usually keep the important parts:
+
+151
+00:10:11,607 --> 00:10:13,649
+the header and the final error.
+
+152
+00:10:14,249 --> 00:10:20,487
+A realistic tool result: one useful line
+at the top, four thousand lines of noise,
+
+153
+00:10:20,487 --> 00:10:23,301
+and the actual error at the very end.
+
+154
+00:10:23,901 --> 00:10:27,736
+We measure the tokens and the
+cost before and after trimming.
+
+155
+00:10:28,336 --> 00:10:30,832
+And a budget per request: one cent.
+
+156
+00:10:31,182 --> 00:10:33,541
+We send only if the worst case fits.
+
+157
+00:10:35,341 --> 00:10:40,891
+Before trimming: about thirteen thousand
+tokens, and almost five cents per call in
+
+158
+00:10:40,891 --> 00:10:41,907
+the worst case.
+
+159
+00:10:42,257 --> 00:10:46,271
+After: two hundred and
+twenty four tokens, under one cent.
+
+160
+00:10:46,621 --> 00:10:51,944
+And the trimmed text still has the order
+line at the start and the payment error at
+
+161
+00:10:51,944 --> 00:10:54,830
+the end, the only two
+lines the model needed.
+
+162
+00:10:55,180 --> 00:10:58,451
+The untrimmed request
+would be refused by the budget.
+
+163
+00:11:00,251 --> 00:11:03,573
+The four-characters rule
+is fine for a quick estimate.
+
+164
+00:11:03,923 --> 00:11:06,288
+For exact numbers, ask the provider.
+
+165
+00:11:06,638 --> 00:11:11,765
+Here's the Anthropic token counting
+endpoint, as a sketch that needs a key.
+
+166
+00:11:12,115 --> 00:11:17,730
+OpenAI models are usually counted
+locally with the tiktoken package.
+
+167
+00:11:18,330 --> 00:11:23,202
+You pass the same model, system
+prompt, and messages as a real call.
+
+168
+00:11:23,552 --> 00:11:25,880
+Nothing is generated, so it's fast.
+
+169
+00:11:26,480 --> 00:11:28,764
+And you get the exact input tokens.
+
+170
+00:11:29,114 --> 00:11:34,853
+Now you can decide before you pay:
+trim, route to a smaller model, or refuse.
+
+171
+00:11:36,653 --> 00:11:37,667
+Next, order.
+
+172
+00:11:38,017 --> 00:11:42,276
+Models pay most attention to the
+beginning and the end of the input.
+
+173
+00:11:42,626 --> 00:11:48,019
+So put the instructions first, the most
+relevant documents next, and the question
+
+174
+00:11:48,019 --> 00:11:51,881
+last, right where the model
+will read it before answering.
+
+175
+00:11:52,231 --> 00:11:57,211
+This function, from the project,
+builds a prompt that way, and stops adding
+
+176
+00:11:57,211 --> 00:11:59,867
+documents when the token budget is full.
+
+177
+00:12:00,467 --> 00:12:05,787
+The header with the instructions goes
+first, the question goes last, and we count
+
+178
+00:12:05,787 --> 00:12:07,955
+both before adding anything else.
+
+179
+00:12:08,555 --> 00:12:11,947
+Documents arrive
+sorted, most relevant first.
+
+180
+00:12:12,297 --> 00:12:15,514
+We add them one by one
+while they fit in the budget.
+
+181
+00:12:16,114 --> 00:12:21,500
+When the next one doesn't fit, we add a
+note saying how many less relevant documents
+
+182
+00:12:21,500 --> 00:12:23,038
+were left out, and stop.
+
+183
+00:12:23,388 --> 00:12:27,291
+The model knows the context
+is partial, instead of guessing.
+
+184
+00:12:29,091 --> 00:12:30,248
+Pause and try.
+
+185
+00:12:30,598 --> 00:12:34,946
+Change the trim size to
+twenty tokens, then to two thousand.
+
+186
+00:12:35,296 --> 00:12:38,923
+What happens to the cost,
+and is the error line still kept?
+
+187
+00:12:39,523 --> 00:12:40,911
+Predict, then run it.
+
+188
+00:12:47,711 --> 00:12:48,942
+Here's a checklist.
+
+189
+00:12:49,292 --> 00:12:52,955
+Measure tokens, and the
+worst-case cost, before every call.
+
+190
+00:12:53,555 --> 00:12:59,848
+Trim large tool results, and summarise
+old conversation turns, as you did in the
+
+191
+00:12:59,848 --> 00:13:00,950
+memory module.
+
+192
+00:13:01,550 --> 00:13:05,696
+Retrieve only the relevant
+documents, most relevant first.
+
+193
+00:13:06,046 --> 00:13:07,504
+That's the RAG module.
+
+194
+00:13:08,104 --> 00:13:12,552
+Put stable content first, for
+prompt caching, and the question last.
+
+195
+00:13:13,152 --> 00:13:18,355
+And keep a token and cost budget per
+request, and for each whole agent run.
+
+196
+00:13:20,155 --> 00:13:21,296
+Interview corner.
+
+197
+00:13:21,646 --> 00:13:23,925
+First: what is context engineering?
+
+198
+00:13:26,525 --> 00:13:32,067
+Deciding what goes into the model's
+input, in what order, and what's left out:
+
+199
+00:13:32,067 --> 00:13:37,964
+instructions, retrieved documents,
+memory, and tool results, all within a token and
+
+200
+00:13:37,964 --> 00:13:38,816
+cost budget.
+
+201
+00:13:39,166 --> 00:13:41,604
+The trap: thinking
+it's just prompt wording.
+
+202
+00:13:41,954 --> 00:13:44,671
+Most of it is
+selecting and trimming content.
+
+203
+00:13:45,271 --> 00:13:49,033
+Second: a tool returns
+fifty thousand tokens of logs.
+
+204
+00:13:49,383 --> 00:13:50,449
+What do you do?
+
+205
+00:13:53,049 --> 00:13:54,411
+Never pass it whole.
+
+206
+00:13:54,761 --> 00:14:00,984
+Filter it in code, for example errors
+only or the last lines, trim it, or summarise
+
+207
+00:14:00,984 --> 00:14:03,983
+it, and tell the model what was removed.
+
+208
+00:14:04,333 --> 00:14:10,390
+The trap: relying on a big context
+window, and paying for those tokens on every step
+
+209
+00:14:10,390 --> 00:14:11,255
+of the loop.
+
+210
+00:14:11,855 --> 00:14:15,454
+Third: how do you stop an
+agent run from costing too much?
+
+211
+00:14:18,054 --> 00:14:23,587
+Estimate the worst-case cost before each
+call, keep a running total, and refuse or
+
+212
+00:14:23,587 --> 00:14:27,501
+downgrade calls that would
+exceed the budget for that run.
+
+213
+00:14:27,851 --> 00:14:31,275
+The trap: only looking at
+the bill at the end of the month.
+
+214
+00:14:33,075 --> 00:14:34,181
+Practice time.
+
+215
+00:14:34,781 --> 00:14:40,531
+First: roughly how many tokens is ten
+thousand characters of English text, and what
+
+216
+00:14:40,531 --> 00:14:44,342
+does it cost at three
+dollars per million input tokens?
+
+217
+00:14:44,942 --> 00:14:50,147
+Second: write an errors only function
+that keeps only the log lines containing
+
+218
+00:14:50,147 --> 00:14:50,548
+ERROR.
+
+219
+00:14:51,148 --> 00:14:56,804
+Third: add a running total across
+calls, and refuse once the total would pass two
+
+220
+00:14:56,804 --> 00:14:57,223
+cents.
+
+221
+00:14:57,823 --> 00:15:03,490
+And a scenario: answers got worse after
+you added thirty documents to every prompt.
+
+222
+00:15:03,840 --> 00:15:05,534
+Why, and what would you change?
+
+223
+00:15:13,334 --> 00:15:14,192
+Quick check.
+
+224
+00:15:14,543 --> 00:15:18,673
+Where should the user's question
+go in a long prompt with documents?
+
+225
+00:15:24,873 --> 00:15:26,670
+Last, after the documents.
+
+226
+00:15:28,470 --> 00:15:29,649
+Second question.
+
+227
+00:15:29,999 --> 00:15:32,133
+What's the worst-case cost of a call?
+
+228
+00:15:38,333 --> 00:15:44,555
+Input tokens times the input price, plus
+the maximum output tokens times the output
+
+229
+00:15:44,555 --> 00:15:45,005
+price.
+
+230
+00:15:46,805 --> 00:15:51,041
+More context costs more, is
+slower, and can make answers worse.
+
+231
+00:15:51,641 --> 00:15:55,298
+Count tokens and the
+worst-case cost before every call.
+
+232
+00:15:55,898 --> 00:16:00,312
+Trim tool results, and put
+instructions first and the question last.
+
+233
+00:16:00,912 --> 00:16:03,518
+And keep budgets per request, and per run.
+
+234
+00:16:04,118 --> 00:16:05,881
+That's every piece of the toolkit.
+
+235
+00:16:06,231 --> 00:16:11,975
+In the next two lessons, we build the
+project: the Resilient API Agent, with all of
+
+236
+00:16:11,975 --> 00:16:12,806
+it together.
+
+237
+00:16:14,606 --> 00:16:15,864
+That's lesson eight.
+
+238
+00:16:16,214 --> 00:16:17,690
+See you in the project.
