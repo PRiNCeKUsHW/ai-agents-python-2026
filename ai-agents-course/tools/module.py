@@ -152,6 +152,20 @@ PROJECT_CHECKS = {
         (".gitignore keeps .env and .venv out of a commit",
          r"git check-ignore -q .env && git check-ignore -q .venv && git add -A && ! git diff --cached --name-only | grep -qE '^\.env$|^\.venv/'"),
     ],
+    "resilient-agent": [
+        ("mypy --strict", "{bin}/mypy --strict --no-incremental resilient_agent"),
+        ("uv sync + uv run pytest (README)",
+         "env -u UV_NATIVE_TLS UV_SYSTEM_CERTS=1 uv sync -q && env -u UV_NATIVE_TLS UV_SYSTEM_CERTS=1 uv run pytest -q"),
+        ("demo outage: fallback, breaker opens, provider skipped",
+         "{bin}/python -m resilient_agent demo outage | grep 'reason=circuit open' > /dev/null"),
+        ("demo rate-limit: waits the retry-after", "{bin}/python -m resilient_agent demo rate-limit | grep 'wait=2$' > /dev/null"),
+        ("demo escalate: small -> large", "{bin}/python -m resilient_agent demo escalate | grep 'action=escalate' > /dev/null"),
+        ("demo budget refuses (exit 1)", "{bin}/python -m resilient_agent demo budget | grep budget_stop > /dev/null; "
+                                         "{bin}/python -m resilient_agent demo budget > /dev/null; test $? -eq 1"),
+        ("demo --json is valid JSON lines",
+         "{bin}/python -m resilient_agent demo normal --json | grep '^{{' | python3 -c "
+         "'import sys,json; [json.loads(l) for l in sys.stdin]'"),
+    ],
     "python-ai-toolkit": [
         ("mypy", "{bin}/mypy --no-incremental toolkit"),
         ("validate sample (exit 0)", "{bin}/python -m toolkit validate data/usage_sample.json"),

@@ -24,7 +24,7 @@ models**, not real provider prices. Real providers plug in through adapters like
 ## Run it
 
 ```bash
-uv sync                                         # or: python -m venv .venv && pip install pytest==9.2.0 mypy==2.4.1
+uv sync                                         # or: python -m venv .venv && pip install -r requirements.txt
 uv run python -m resilient_agent demo --list    # normal, rate-limit, outage, escalate, budget
 uv run python -m resilient_agent demo outage    # retries, fallback, breaker opens, provider skipped
 uv run python -m resilient_agent demo rate-limit --json
