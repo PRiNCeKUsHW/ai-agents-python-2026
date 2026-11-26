@@ -1,0 +1,230 @@
+module_title: Reliable and Efficient Agents
+title: "Choosing and Routing Models: Small vs Large, Cost vs Quality"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 6
+    title: Choosing and routing models
+    subtitle: Small vs large, cost vs quality.
+    say: >
+      So far, every request in this module went to the same model. But "translate hello into Hindi" and "compare two database designs" are very different jobs.
+      Sending both to your biggest model wastes money. Sending both to your smallest model loses quality. In this lesson, you'll route each request to the right model.
+
+  - type: objectives
+    items:
+      - {text: "Compare small and large models on cost, speed and quality", say: "You will be able to compare small and large models on cost, speed, and quality."}
+      - {text: "Route requests by task complexity", say: "Route requests by task complexity."}
+      - {text: "Escalate to a larger model only when a check fails", say: "Escalate to a larger model only when a check fails."}
+      - {text: "Choose models with your own test cases", say: "And choose models using your own test cases, not a leaderboard."}
+
+  - type: callout
+    chapter: Small vs large
+    kind: analogy
+    title: "A hospital: the nurse first, the specialist when needed"
+    body: "A hospital doesn't send every patient to the senior surgeon. A nurse handles most cases quickly and cheaply. When a case is **hard**, or the first check **finds a problem**, the patient is **escalated** to the specialist."
+    say: >
+      Think of a hospital. Not every patient sees the senior surgeon. A nurse handles most cases, quickly and cheaply.
+      When a case is clearly hard, or the first check finds a problem, the patient is escalated to a specialist. That's model routing.
+
+  - type: table
+    heading: "Small vs large models"
+    columns: [" ", Small model, Large model]
+    widths: [1.2, 2, 2]
+    rows:
+      - {cells: ["Cost per token", "low (often 5-20x cheaper)", "high"], say: "Small models are much cheaper per token, often five to twenty times cheaper."}
+      - {cells: ["Speed", "fast", "slower"], say: "They're faster."}
+      - {cells: ["Good at", "short, clear tasks: classify, extract, rewrite, translate", "reasoning, planning, long or messy inputs, tricky code"], say: "They're great at short, clear tasks: classify, extract, rewrite, translate. Large models are better at reasoning, planning, long or messy inputs, and tricky code."}
+      - {cells: ["Risk", "more format mistakes on hard tasks", "pays for power you don't need"], say: "The risk with small models is more mistakes on hard tasks, like broken JSON. The risk with large models is paying for power you don't need.", tone: amber}
+    outro: >
+      The exact gap between models changes every few months. That's why the last part of this lesson is about measuring it yourself.
+
+  - type: diagram
+    chapter: Routing
+    heading: "Route first, escalate if the check fails"
+    nodes:
+      - {id: task, label: Request, x: 160, y: 300, w: 220, tone: amber, shape: pill}
+      - {id: router, label: Router, sub: "cheap rule: hard or easy?", x: 520, y: 300, w: 300, tone: blue}
+      - {id: small, label: Small model, sub: most requests, x: 960, y: 470, w: 280, tone: teal}
+      - {id: check, label: Check, sub: "valid JSON? required fields?", x: 1380, y: 470, w: 340, tone: blue}
+      - {id: large, label: Large model, sub: hard or failed checks, x: 960, y: 130, w: 280, tone: violet}
+      - {id: done, label: Answer, x: 1640, y: 200, w: 200, tone: teal, shape: pill}
+    edges:
+      - {from: task, to: router}
+      - {from: router, to: small, label: easy}
+      - {from: router, to: large, label: hard}
+      - {from: small, to: check}
+      - {from: check, to: large, label: "fails: escalate", dashed: true}
+      - {from: check, to: done, label: passes}
+      - {from: large, to: done}
+    say: >
+      Here's the plan.
+    steps:
+      - show: [task, router, "task->router"]
+        focus: [router]
+        say: >
+          A router looks at each request first. It must be cheap: a few rules, not another expensive model call.
+      - show: [small, large, "router->small", "router->large"]
+        focus: [small, large]
+        flow: ["router->small", "router->large"]
+        say: >
+          Clearly hard requests go straight to the large model. Everything else goes to the small model.
+      - show: [check, done, "small->check", "check->done", "large->done"]
+        focus: [check]
+        flow: ["small->check", "check->done"]
+        say: >
+          The small model's answer is checked. Is it valid JSON? Are the required fields there? If yes, we're done, at the low price.
+      - show: ["check->large"]
+        focus: [check, large]
+        flow: ["check->large"]
+        say: >
+          If the check fails, we escalate: the same request goes to the large model. You pay extra only for the requests that really needed it.
+
+  - type: code
+    heading: "routing_demo.py: route, check, escalate"
+    title: routing_demo.py
+    file: source/lesson-06/routing_demo.py
+    say: >
+      Here it is in code, with fake models that give fixed answers, so the run is repeatable.
+    steps:
+      - lines: "2-3"
+        note: "Example prices per call, and words that signal a hard task."
+        say: >
+          Example prices per call, not real ones, and a few words that usually signal a hard task.
+      - lines: "6-7"
+        note: "The router: a cheap rule. Long, or contains a hard word: large."
+        say: >
+          The router is one line: a long request, or one containing a hard word, goes to the large model. Everything else, small.
+      - lines: "10-13"
+        note: "FAKE models: the small one breaks JSON formatting."
+        say: >
+          The fake models. To make the point, the small model breaks the JSON format.
+      - lines: "16-19"
+        note: "The check: JSON tasks must return a JSON object."
+        say: >
+          The check is simple and cheap: if the task asks for JSON, the answer must look like a JSON object.
+      - lines: "25-34"
+        note: "Route → call → check → escalate if needed; add up the cost."
+        say: >
+          And the loop: route, call, check, escalate if the check fails, and add up the cost.
+
+  - type: terminal
+    title: terminal — lesson-06
+    cwd: source/lesson-06
+    steps:
+      - cmd: python routing_demo.py
+        say: >
+          Translate and the multiplication go to the small model. Compare goes straight to the large one. The JSON task fails the check on small, and is escalated, so it costs small plus large.
+          In total, about half the cost of sending everything to the large model, with the same quality on these tasks.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add the task `\"Plan a 5-day trip\"` and `\"Return the order as JSON\"`. Predict the route and the cost of each before running."
+    say: >
+      Pause and try. Add two tasks: plan a five-day trip, and return the order as JSON. Predict the route and the cost of each, then run it.
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: code
+    chapter: Measure with your own tests
+    heading: "Choose models with YOUR test cases"
+    title: compare_models.py
+    file: source/lesson-06/compare_models.py
+    say: >
+      How do you know which model is good enough? Not from a public leaderboard. Those test general skills, not your task. You measure, with your own test cases.
+    steps:
+      - lines: "2-3"
+        note: "8 real examples from YOUR product, each with a known good answer."
+        say: >
+          Start with a small set of real examples from your own product, each with a known good answer. Eight here. In practice, twenty to a hundred.
+      - lines: "4-7"
+        note: "Which cases each model passed (FAKE results, fixed for the demo)."
+        say: >
+          Run every model on every case and record which ones it got right. These results are fake and fixed for the demo. In the testing module, you'll automate this properly.
+      - lines: "10-14"
+        note: "Quality = share of cases passed; cost per 1,000 calls."
+        say: >
+          Then print quality, the share of cases passed, next to the cost per thousand calls, and list where the small model fails.
+
+  - type: terminal
+    title: terminal — lesson-06
+    cwd: source/lesson-06
+    steps:
+      - cmd: python compare_models.py
+        say: >
+          The small model passes half the cases at twenty cents per thousand calls. The large model passes eighty eight percent, at three dollars.
+          And now you know exactly where small fails: SQL, maths, JSON, and long contracts. So route those to the large model, and keep the rest on small.
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How do you reduce LLM cost without losing quality?"
+        a: "Route easy requests to a smaller model, **escalate** to a large model only when a cheap check fails, cache repeated answers, and trim context. Prove quality holds with your own **evaluation set**."
+        trap: "Switching everything to the cheapest model and hoping."
+        say_q: "Interview corner. First: how do you reduce L L M cost without losing quality?"
+        say_a: "Route easy requests to a smaller model, escalate to the large model only when a cheap check fails, cache repeated answers, and trim the context. And prove quality holds, with your own evaluation set. The trap: switching everything to the cheapest model and hoping."
+      - q: "Why not use another LLM call as the router?"
+        a: "You can, for hard cases, but it adds latency and cost to **every** request. Start with cheap rules (length, keywords, task type); use a small classifier model only if the rules aren't good enough."
+        trap: "A router that costs more than the savings it produces."
+        say_q: "Second: why not use another L L M call as the router?"
+        say_a: "You can, but it adds latency and cost to every single request. Start with cheap rules, like length, keywords, or task type, and only use a small classifier model if the rules aren't good enough. The trap: a router that costs more than it saves."
+      - q: "What is an escalation check, and what makes a good one?"
+        a: "A fast, deterministic test of the small model's answer: valid JSON, required fields present, values in range, answer cites a source. It must be **cheap** and catch the **common** failures."
+        trap: "A check that always passes, so nothing is ever escalated."
+        say_q: "Third: what is an escalation check, and what makes a good one?"
+        say_a: "A fast, deterministic test of the small model's answer. Valid JSON, required fields, values in range, a cited source. It must be cheap, and catch the common failures. The trap: a check that always passes, so nothing ever escalates."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "Add `\"explain\"` to the hard words. Which tasks change route?", say: "First: add the word explain to the hard words. Which tasks change route?"}
+      - {text: "Make the check also require the key `summary` in the JSON", say: "Second: make the check also require a summary key in the JSON."}
+      - {text: "In `compare_models.py`, print the cost of routing: small for its passes, large for the rest", say: "Third: in compare models, compute the cost if you route each case to small when small passes it, and large otherwise."}
+      - {text: "Scenario: escalation happens on 70% of requests. What does that tell you, and what would you change?", say: "And a scenario: seventy percent of requests get escalated. What does that tell you, and what would you change?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "When should a request be escalated to the large model?"
+    options: ["Always, to be safe", "Never: it's too expensive", "When the router says it's hard, or the small model's answer fails a check", "Only on weekends"]
+    answer: 2
+    explain: "Escalate when the task is clearly hard, or when the cheap answer fails a validation check."
+    say_question: >
+      Quick check. When should a request be escalated to the large model?
+    say_answer: >
+      When the router says it's hard, or when the small model's answer fails a check.
+
+  - type: quiz
+    number: 2
+    question: "What is the best way to decide if a smaller model is good enough for your app?"
+    options: ["A public leaderboard", "The model's size", "Run it on your own test cases and compare quality and cost", "Ask the model"]
+    answer: 2
+    explain: "Your own cases measure the tasks your users actually send."
+    say_question: >
+      Second question. What's the best way to decide if a smaller model is good enough?
+    say_answer: >
+      Run it on your own test cases, and compare quality and cost.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 6 recap
+    items:
+      - {text: "Small models: cheap and fast; large models: stronger on hard tasks", say: "Small models are cheap and fast. Large models are stronger on hard tasks."}
+      - {text: "A cheap router picks the model per request", say: "A cheap router picks the model for each request."}
+      - {text: "Escalate only when a fast check fails", say: "Escalate only when a fast check fails."}
+      - {text: "Decide with your own test cases, not leaderboards", say: "And decide with your own test cases, not leaderboards."}
+    outro: >
+      Next: the cheapest call of all is the one you don't make. Caching.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 7
+    title: Caching
+    subtitle: Response caches and prompt caching.
+    say: >
+      That's lesson six. See you in the next one.

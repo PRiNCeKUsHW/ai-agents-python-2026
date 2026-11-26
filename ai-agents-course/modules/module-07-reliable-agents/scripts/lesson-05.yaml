@@ -1,0 +1,223 @@
+module_title: Reliable and Efficient Agents
+title: "Fallbacks and Other Providers: OpenAI, Gemini and a Local Model with Ollama"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 5
+    title: Fallbacks and other providers
+    subtitle: One interface, many providers, and a chain that keeps answering.
+    say: >
+      An open circuit breaker stops you calling a dead provider. But your users still want an answer.
+      In this lesson, you'll put several providers behind one small interface, OpenAI, Gemini, Anthropic, and a local model with Ollama, and build a fallback chain that moves to the next one when a provider fails.
+
+  - type: objectives
+    items:
+      - {text: "Define one small ModelClient interface", say: "You will define one small ModelClient interface."}
+      - {text: "Write thin adapters for several providers behind it", say: "Write thin adapters for several providers behind it."}
+      - {text: "Turn every provider's errors into one set of errors", say: "Turn every provider's errors into one set of errors."}
+      - {text: "Build a fallback chain that also checks structured output", say: "And build a fallback chain that also checks structured output."}
+
+  - type: callout
+    chapter: Why more than one provider?
+    kind: analogy
+    title: "A phone charger with universal adapters"
+    body: "One charger, many plugs: India, the UK, the US. The **charger** (your agent) never changes; only the **adapter** changes with the socket. If one socket is dead, you **plug into the next one**."
+    say: >
+      Think of a travel charger with universal adapters. The charger itself never changes. Only the small plug adapter changes with the country's socket.
+      And if one socket is dead, you just plug into the next one. Our agent is the charger, and each provider gets a small adapter.
+
+  - type: table
+    heading: "Why keep a second (and third) provider?"
+    columns: [Reason, Example]
+    widths: [1.4, 3]
+    rows:
+      - {cells: ["Outages", "your main provider has a bad hour; users never notice"], say: "Why bother with more than one provider? First, outages. Your main provider has a bad hour, and your users never notice."}
+      - {cells: ["Rate limits", "a big batch job uses up your limit on one provider"], say: "Second, rate limits. A big batch job uses up your limit on one provider, and the overflow goes elsewhere."}
+      - {cells: ["Cost and fit", "a cheaper model is good enough for some tasks"], say: "Third, cost and fit. Different models are better or cheaper for different tasks."}
+      - {cells: ["Privacy and offline", "a local model (Ollama) for sensitive data or no internet"], say: "And fourth, privacy and offline use. A local model running with Ollama keeps sensitive data on your own machine, and works without the internet.", tone: teal}
+
+  - type: code
+    chapter: One interface
+    heading: "One ModelClient interface, many adapters"
+    title: adapters.py
+    file: source/lesson-05/adapters.py
+    lines: "1-38"
+    say: >
+      Here's the interface and the adapters. This file is a sketch: it needs each provider's SDK installed and an API key, so we read it here rather than run it.
+      The demos in this module use fakes, so you can follow along without any key.
+    steps:
+      - lines: "5-7"
+        note: "`Protocol`: anything with a `name` and `complete(prompt) -> str` is a ModelClient."
+        say: >
+          The interface is a Protocol from typing. Anything with a name and a complete method that takes a prompt and returns text counts as a model client. The rest of your agent only ever talks to this.
+      - lines: "10-18"
+        note: "Anthropic: `messages.create`, text in `content[0].text`."
+        say: >
+          The Anthropic adapter calls messages create, and the text is in content, zero, dot text.
+      - lines: "21-29"
+        note: "OpenAI: `chat.completions.create`, text in `choices[0].message.content`."
+        say: >
+          The OpenAI adapter calls chat completions create, and the text is in choices, zero, message, content.
+      - lines: "32-38"
+        note: "Gemini (google-genai): `models.generate_content`, text in `.text`."
+        say: >
+          And the Gemini adapter, using the google gen A I package, calls models generate content, and reads dot text.
+          Three different SDKs, three different shapes, and one identical method on the outside. Check each provider's current docs for model names and options.
+
+  - type: code
+    heading: "A local model with Ollama, and one way to read errors"
+    title: adapters.py
+    file: source/lesson-05/adapters.py
+    lines: "41-57"
+    steps:
+      - lines: "41-48"
+        note: "Ollama runs open models locally: no API key, no per-token bill."
+        say: >
+          Ollama runs open models on your own machine. You install it, pull a model, and the Python package talks to it locally. No API key, and no per-token bill.
+          It's usually slower and less capable than the big hosted models, which makes it a perfect last resort.
+      - lines: "51-57"
+        note: "Each SDK has its own exceptions; most carry the HTTP status."
+        say: >
+          Every SDK raises its own exception classes. But most of them carry the HTTP status somewhere, as status code, code, or status. This helper finds it.
+          With the status in hand, we can map any provider's failure into our own small set of errors.
+
+  - type: table
+    chapter: One set of errors
+    heading: "Provider-independent errors"
+    columns: [Any provider says, We raise, "Retry?", "Fall back?"]
+    widths: [1.7, 1.4, 0.8, 1]
+    rows:
+      - {cells: ["429", "`RateLimited(retry_after)`", "yes", "yes, if long"], say: "Here's the mapping we'll use in the project. A four twenty-nine from any provider becomes our RateLimited error, carrying the retry after value. Retry it, and fall back if the wait is too long."}
+      - {cells: ["500, 502, 503, 529", "`ServerError`", "yes", "yes"], say: "Server errors become ServerError. Retry, then fall back."}
+      - {cells: ["timeout, connection error", "`Timeout`", "yes", "yes"], say: "Timeouts and connection errors become our Timeout. Same treatment."}
+      - {cells: ["400, 401, 403, 404", "`BadRequest`", "no", "maybe"], say: "And four hundreds become BadRequest. Never retried. Falling back can still help, for example if one provider rejects a parameter the others accept.", tone: coral}
+    outro: >
+      The rest of the agent only ever sees these four errors. Swap a provider, and nothing else in your code changes.
+
+  - type: run
+    chapter: The fallback chain
+    heading: "A fallback chain, with a structured-output check"
+    title: fallback_demo.py
+    file: source/lesson-05/fallback_demo.py
+    cwd: source/lesson-05
+    cmd: python fallback_demo.py
+    say: >
+      Now the chain itself, with four fake providers. They're clearly named fake, and they behave exactly the way we script them.
+    steps:
+      - lines: "9-17"
+        note: "A FAKE adapter: same shape as the real ones; raises OUR error when down."
+        say: >
+          The fake client has the same shape as a real adapter: a name, and a complete method. When it's down, it raises our own ProviderDown error, like an adapter would after mapping the SDK's error.
+      - lines: "20-25"
+        note: "Try each provider in order; check the JSON has the keys we need."
+        say: >
+          ask tries each client in order. It parses the reply as JSON and checks every required key is there. That's structured output reliability: an answer that can't be parsed counts as a failure too.
+      - lines: "28-30"
+        note: "Down, or bad JSON (ValueError): log it and try the next one."
+        say: >
+          A provider that's down, or that returns broken JSON, is logged, and we move to the next one. Only if all of them fail do we raise.
+      - lines: "33-38"
+        note: "Down → broken JSON → OK. The local model is the last resort."
+        say: >
+          The chain: the first fake is down. The second is up, but returns broken JSON. The third works. And the local model waits at the end as a last resort.
+      - lines: "39"
+        out: "1-4"
+        note: "Two failures, then a valid answer from the third provider."
+        say: >
+          The output: the first fails with five oh three, the second fails the JSON check, and the third answers with valid JSON, with both keys. The user never sees the first two failures.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Make every provider except `fake-ollama` fail. What does the user get? Now make `fake-ollama` fail too. What happens, and what should a real agent show the user?"
+    say: >
+      Pause and try. Make every provider fail except the local one. Then make the local one fail too. What happens, and what should a real agent show the user?
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: bullets
+    chapter: Things to watch
+    heading: "Fallback gotchas"
+    items:
+      - {text: "Prompts don't always transfer: test your prompt on every provider in the chain", say: "A few things to watch. Prompts don't always transfer perfectly. Test your prompt on every provider in the chain."}
+      - {text: "Same request, different token counts and prices per provider", say: "The same request has different token counts and prices on different providers. Budget for the most expensive one."}
+      - {text: "Validate structured output from every provider, never trust it", say: "Validate structured output from every provider. Never trust it blindly."}
+      - {text: "Log which provider answered, so you can debug quality changes", sub: "the project traces every attempt", tone: teal, say: "And always log which provider answered. When quality changes, that's the first thing you'll want to know. The project traces every attempt."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How would you make an LLM app resilient to one provider going down?"
+        a: "Put providers behind one **interface** (adapters), map their errors to **one error set**, and use a **fallback chain** with a circuit breaker per provider; validate outputs from every provider; log which one answered."
+        trap: "Scattering provider-specific SDK calls and exceptions throughout the codebase."
+        say_q: "Interview corner. First: how would you make an L L M app resilient to one provider going down?"
+        say_a: "Put providers behind one interface with small adapters, map their errors to one set of errors, and use a fallback chain with a breaker per provider. Validate the output from every provider, and log which one answered. The trap: provider-specific SDK calls and exceptions scattered all over the code."
+      - q: "What is a Python Protocol, and why use it here?"
+        a: "`typing.Protocol` defines an interface by **shape** (structural typing): any class with matching attributes and methods fits, with no inheritance. Adapters and test fakes both satisfy it, and mypy checks them."
+        trap: "Making every adapter inherit from a big base class with provider logic in it."
+        say_q: "Second: what is a Python Protocol, and why use it here?"
+        say_a: "A Protocol defines an interface by shape. Any class with the right attributes and methods fits, without inheritance. Real adapters and test fakes both satisfy it, and mypy checks them. The trap: a big base class full of provider logic."
+      - q: "When is a local model a good fallback?"
+        a: "When availability or privacy matters more than top quality: it has no rate limits from a provider and no per-token cost, but needs hardware and is usually weaker, so use it for simpler tasks or as a last resort."
+        trap: "Assuming the local model gives the same quality as the hosted one."
+        say_q: "Third: when is a local model a good fallback?"
+        say_a: "When availability or privacy matters more than top quality. There's no provider rate limit and no per-token cost, but it needs hardware and is usually weaker. So use it for simpler tasks, or as a last resort. The trap: expecting the same quality as a large hosted model."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "Add a `latency_ms` field to the output of `ask` (time each attempt)", say: "First: time each attempt in ask, and print the milliseconds next to each provider."}
+      - {text: "Make `ask` return which provider answered, together with the data", say: "Second: make ask return which provider answered, together with the data."}
+      - {text: "Write a `FakeClient` that is up only every second call; use it in the chain", say: "Third: write a fake client that only works on every second call, and put it in the chain."}
+      - {text: "Scenario: your fallback provider is 3x more expensive. When should you NOT fall back?", say: "And a scenario: your fallback provider is three times more expensive. When should you not fall back?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Provider A returns HTTP 200, but the JSON is missing a required key. What should the chain do?"
+    options: ["Return it anyway: the call succeeded", "Treat it as a failure and try the next provider", "Retry provider A forever", "Raise immediately"]
+    answer: 1
+    explain: "An answer you can't use is a failure. The chain validates the output and moves on."
+    say_question: >
+      Quick check. Provider A returns two hundred, but the JSON is missing a required key. What should the chain do?
+    say_answer: >
+      Treat it as a failure, and try the next provider.
+
+  - type: quiz
+    number: 2
+    question: "Why map every SDK's exceptions to your own small set of errors?"
+    options:
+      - "It makes calls faster"
+      - "So retry, breaker and fallback logic is written once and works for every provider"
+      - "Providers require it"
+      - "To hide errors from the logs"
+    answer: 1
+    explain: "With one error set, the reliability logic doesn't care which provider failed."
+    say_question: >
+      Second question. Why map every SDK's exceptions to your own small set of errors?
+    say_answer: >
+      So the retry, breaker and fallback logic is written once, and works for every provider.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 5 recap
+    items:
+      - {text: "One `ModelClient` Protocol; one thin adapter per provider", say: "One ModelClient interface, and one thin adapter per provider."}
+      - {text: "Map every provider's errors to one small error set", say: "Map every provider's errors to one small set of errors."}
+      - {text: "A fallback chain tries providers in order; a local model is a last resort", say: "A fallback chain tries providers in order, with a local model as the last resort."}
+      - {text: "Validate structured output: an unusable answer is a failure", say: "And validate structured output. An unusable answer is a failure."}
+    outro: >
+      Next: not every request needs the biggest model. Model routing.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 6
+    title: Choosing and routing models
+    subtitle: Small vs large, cost vs quality.
+    say: >
+      That's lesson five. See you in the next one.

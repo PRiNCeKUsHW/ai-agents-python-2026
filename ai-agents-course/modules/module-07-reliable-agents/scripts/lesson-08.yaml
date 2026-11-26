@@ -1,0 +1,207 @@
+module_title: Reliable and Efficient Agents
+title: "Context Engineering: What Goes In, What Stays Out"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 8
+    title: Context engineering
+    subtitle: What goes in, what stays out.
+    say: >
+      Every token you send costs money and time, and too much irrelevant text makes answers worse, not better.
+      Agents are especially at risk: tool results, search pages, and logs pile up in the context fast. Context engineering is deciding what goes in, in what order, and what stays out.
+
+  - type: objectives
+    items:
+      - {text: "Count tokens before a call and estimate its cost", say: "You will count tokens before a call, and estimate its cost."}
+      - {text: "Trim large tool results without losing the important parts", say: "Trim large tool results, without losing the important parts."}
+      - {text: "Order content: instructions first, question last", say: "Order content well: instructions first, the question last."}
+      - {text: "Enforce token and cost budgets per request", say: "And enforce token and cost budgets per request."}
+
+  - type: callout
+    chapter: Why context matters
+    kind: analogy
+    title: "Packing a cabin bag"
+    body: "A cabin bag has a **weight limit**. You don't throw in your whole wardrobe: you pack **what the trip needs**, the important things where you can **reach them**, and you leave the rest at home. Over the limit, and you **pay extra** or get **turned away**."
+    say: >
+      Think of packing a cabin bag for a flight. There's a weight limit, so you don't throw in your whole wardrobe.
+      You pack what this trip needs, put the important things where you can reach them, and leave the rest at home. Go over the limit, and you pay extra, or get turned away at the gate.
+
+  - type: table
+    heading: "Why more context is not always better"
+    columns: [Problem, What happens]
+    widths: [1.4, 3]
+    rows:
+      - {cells: ["Cost", "you pay for every input token, on every call of the agent loop"], say: "Why isn't more context always better? First, cost. You pay for every input token, and an agent loop sends the context again on every step."}
+      - {cells: ["Speed", "long inputs take longer to process"], say: "Second, speed. Long inputs take longer to process."}
+      - {cells: ["Quality", "important details get lost in a sea of irrelevant text"], say: "Third, quality. Important details get lost in a sea of irrelevant text, especially in the middle of a long prompt."}
+      - {cells: ["Hard limits", "past the context window, the request is rejected"], say: "And fourth, hard limits. Past the model's context window, the request is simply rejected.", tone: coral}
+
+  - type: code
+    chapter: Measure, then trim
+    heading: "context_demo.py: count, estimate, trim, budget"
+    title: context_demo.py
+    file: source/lesson-08/context_demo.py
+    steps:
+      - lines: "2-10"
+        note: "Rough token count (~4 characters per token) and the worst-case cost of a call."
+        say: >
+          Two small helpers. A rough token count, about four characters per token for English text, and the worst-case cost of a call: the input tokens, plus the maximum number of output tokens we allow. Example prices, not a real price list.
+      - lines: "13-17"
+        note: "Too big? Keep the start and the end, drop the middle, and say so."
+        say: >
+          trim keeps the start and the end of a large text, drops the middle, and says how much was dropped, so the model knows something is missing.
+          The start and the end are where logs and documents usually keep the important parts: the header and the final error.
+      - lines: "20-22"
+        note: "A tool result: 4,000 lines of noise between the two useful lines."
+        say: >
+          A realistic tool result: one useful line at the top, four thousand lines of noise, and the actual error at the very end.
+      - lines: "24-29"
+        note: "Measure before and after trimming."
+        say: >
+          We measure the tokens and the cost before and after trimming.
+      - lines: "31-34"
+        note: "A per-request budget: send only if the worst case fits."
+        say: >
+          And a budget per request: one cent. We send only if the worst case fits.
+
+  - type: terminal
+    title: terminal — lesson-08
+    cwd: source/lesson-08
+    steps:
+      - cmd: python context_demo.py
+        say: >
+          Before trimming: about thirteen thousand tokens, and almost five cents per call in the worst case.
+          After: two hundred and twenty four tokens, under one cent. And the trimmed text still has the order line at the start and the payment error at the end, the only two lines the model needed.
+          The untrimmed request would be refused by the budget.
+
+  - type: code
+    heading: "Exact counts come from the provider"
+    title: count_tokens.py
+    file: source/lesson-08/count_tokens.py
+    say: >
+      The four-characters rule is fine for a quick estimate. For exact numbers, ask the provider. Here's the Anthropic token counting endpoint, as a sketch that needs a key. OpenAI models are usually counted locally with the tiktoken package.
+    steps:
+      - lines: "5-9"
+        note: "Same arguments as a real call; nothing is generated."
+        say: >
+          You pass the same model, system prompt, and messages as a real call. Nothing is generated, so it's fast.
+      - lines: "10"
+        note: "Decide before you pay: trim, route smaller, or refuse."
+        say: >
+          And you get the exact input tokens. Now you can decide before you pay: trim, route to a smaller model, or refuse.
+
+  - type: code
+    chapter: Ordering content
+    heading: "Order matters: instructions first, question last"
+    title: resilient_agent/context.py
+    file: project/resilient-agent/resilient_agent/context.py
+    lines: "14-27"
+    say: >
+      Next, order. Models pay most attention to the beginning and the end of the input. So put the instructions first, the most relevant documents next, and the question last, right where the model will read it before answering.
+      This function, from the project, builds a prompt that way, and stops adding documents when the token budget is full.
+    steps:
+      - lines: "16-19"
+        note: "Instructions first, question last; count both before adding documents."
+        say: >
+          The header with the instructions goes first, the question goes last, and we count both before adding anything else.
+      - lines: "20-26"
+        note: "Documents arrive most relevant first; add them while they fit."
+        say: >
+          Documents arrive sorted, most relevant first. We add them one by one while they fit in the budget.
+      - lines: "22-24"
+        note: "Out of room? Say how many were left out, and stop."
+        say: >
+          When the next one doesn't fit, we add a note saying how many less relevant documents were left out, and stop. The model knows the context is partial, instead of guessing.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "In `context_demo.py`, change `max_tokens=200` to `20`, then to `2000`. What happens to the cost, and is the error line still kept?"
+    say: >
+      Pause and try. Change the trim size to twenty tokens, then to two thousand. What happens to the cost, and is the error line still kept?
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: bullets
+    chapter: A checklist
+    heading: "Context engineering checklist"
+    items:
+      - {text: "Measure tokens and worst-case cost before every call", say: "Here's a checklist. Measure tokens, and the worst-case cost, before every call."}
+      - {text: "Trim tool results; summarise old conversation turns", sub: "memory, Module 6", say: "Trim large tool results, and summarise old conversation turns, as you did in the memory module."}
+      - {text: "Retrieve only the relevant documents, most relevant first", sub: "RAG, Module 10", say: "Retrieve only the relevant documents, most relevant first. That's the RAG module."}
+      - {text: "Stable content first (for prompt caching), the question last", say: "Put stable content first, for prompt caching, and the question last."}
+      - {text: "A token and cost budget per request, and per agent run", tone: teal, say: "And keep a token and cost budget per request, and for each whole agent run."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "What is context engineering?"
+        a: "Deciding **what** goes into the model's input, in **what order**, and **what is left out**: instructions, retrieved documents, memory, tool results, all within a token and cost budget."
+        trap: "Thinking it's just prompt wording. Most of it is selecting and trimming content."
+        say_q: "Interview corner. First: what is context engineering?"
+        say_a: "Deciding what goes into the model's input, in what order, and what's left out: instructions, retrieved documents, memory, and tool results, all within a token and cost budget. The trap: thinking it's just prompt wording. Most of it is selecting and trimming content."
+      - q: "A tool returns 50,000 tokens of logs. What do you do?"
+        a: "Never pass it whole. Filter it in code (errors only, last N lines), trim with head and tail, or summarise it; tell the model what was removed; cap tool output size."
+        trap: "Relying on the model's large context window to absorb it, paying for it on every loop step."
+        say_q: "Second: a tool returns fifty thousand tokens of logs. What do you do?"
+        say_a: "Never pass it whole. Filter it in code, for example errors only or the last lines, trim it, or summarise it, and tell the model what was removed. The trap: relying on a big context window, and paying for those tokens on every step of the loop."
+      - q: "How do you stop an agent run from costing too much?"
+        a: "Estimate the worst-case cost before each call (input + max output tokens × price), keep a running total, and refuse or downgrade calls that would exceed the **per-run budget**."
+        trap: "Only checking the bill at the end of the month."
+        say_q: "Third: how do you stop an agent run from costing too much?"
+        say_a: "Estimate the worst-case cost before each call, keep a running total, and refuse or downgrade calls that would exceed the budget for that run. The trap: only looking at the bill at the end of the month."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "How many tokens is 10,000 characters of English, roughly? And the cost at $3 per million input tokens?", say: "First: roughly how many tokens is ten thousand characters of English text, and what does it cost at three dollars per million input tokens?"}
+      - {text: "Write `errors_only(log)` that keeps only lines containing `ERROR`", say: "Second: write an errors only function that keeps only the log lines containing ERROR."}
+      - {text: "Add a running total: refuse once 3 calls together would pass $0.02", say: "Third: add a running total across calls, and refuse once the total would pass two cents."}
+      - {text: "Scenario: answers got worse after you added 30 documents to every prompt. Why, and what would you change?", say: "And a scenario: answers got worse after you added thirty documents to every prompt. Why, and what would you change?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Where should the user's question go in a long prompt with documents?"
+    options: ["First", "In the middle", "Last, after the documents", "In a separate request"]
+    answer: 2
+    explain: "Instructions first, documents next, question last: the model reads the question right before it answers."
+    say_question: >
+      Quick check. Where should the user's question go in a long prompt with documents?
+    say_answer: >
+      Last, after the documents.
+
+  - type: quiz
+    number: 2
+    question: "What is the worst-case cost of a call?"
+    options: ["Input tokens × input price", "Output tokens × output price", "Input tokens × input price + max output tokens × output price", "The average of past calls"]
+    answer: 2
+    explain: "You don't know the output length in advance, so budget for the maximum you allow."
+    say_question: >
+      Second question. What's the worst-case cost of a call?
+    say_answer: >
+      Input tokens times the input price, plus the maximum output tokens times the output price.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 8 recap
+    items:
+      - {text: "More context costs more, is slower, and can make answers worse", say: "More context costs more, is slower, and can make answers worse."}
+      - {text: "Count tokens and the worst-case cost before every call", say: "Count tokens and the worst-case cost before every call."}
+      - {text: "Trim tool results; instructions first, question last", say: "Trim tool results, and put instructions first and the question last."}
+      - {text: "Budgets per request and per run", say: "And keep budgets per request, and per run."}
+    outro: >
+      That's every piece of the toolkit. In the next two lessons, we build the project: the Resilient API Agent, with all of it together.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 9
+    title: "Project, Part 1"
+    subtitle: "Resilient API Agent: retry, breaker and fallback chain, with uv."
+    say: >
+      That's lesson eight. See you in the project.

@@ -1,0 +1,281 @@
+module_title: Reliable and Efficient Agents
+title: "Retries Done Right: Exponential Backoff, Jitter and Timeouts"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 2
+    title: Retries done right
+    subtitle: Exponential backoff, jitter and timeouts.
+    say: >
+      In lesson one, we saw that many failures are temporary. So the obvious fix is: just try again.
+      But retrying badly can turn a small outage into a big one. In this lesson you'll learn to retry properly, with backoff, jitter, a limit, and a timeout.
+
+  - type: objectives
+    items:
+      - {text: "Explain why immediate retries make outages worse", say: "You will be able to explain why immediate retries make outages worse."}
+      - {text: "Compute exponential backoff with a cap", say: "Compute exponential backoff, with a cap."}
+      - {text: "Add jitter, and explain the thundering herd", say: "Add jitter, and explain the thundering herd problem it solves."}
+      - {text: "Write a retry loop with a limit and a timeout", say: "And write a retry loop with an attempt limit and a timeout."}
+
+  - type: callout
+    chapter: Why retries go wrong
+    kind: analogy
+    title: "Redialling a busy phone line"
+    body: "A helpline is busy. If a thousand callers **redial instantly, again and again**, the line stays jammed for everyone. If each caller **waits a little longer each time**, and **not all at the same moment**, the line clears and everyone gets through."
+    say: >
+      Imagine a customer helpline that's busy. If a thousand people redial instantly, again and again, the line stays jammed for everyone.
+      If each caller waits a little longer each time, and not all at exactly the same moment, the line clears, and everyone gets through. That's the whole lesson in one picture.
+
+  - type: compare
+    heading: "Naive retries vs backoff"
+    left:
+      title: "Retry immediately, forever"
+      tone: coral
+      label: Avoid
+      code: |
+        while True:
+            try:
+                return call_api()
+            except Exception:
+                pass  # try again, now
+    right:
+      title: "Retry with backoff and a limit"
+      tone: teal
+      label: Prefer
+      code: |
+        for attempt in range(4):
+            try:
+                return call_api()
+            except RETRYABLE_ERRORS:
+                sleep(backoff(attempt))
+        # give up: raise, or fall back
+    steps:
+      - show: left
+        say: >
+          On the left, the naive version. It catches every error, including permanent ones, and retries instantly, forever.
+          Against a rate limit, that's the worst possible behaviour: each retry counts against your limit, so you stay blocked.
+      - show: right
+        say: >
+          On the right, the shape we want. Only retryable errors, a growing wait between attempts, and a hard limit, after which we give up, or fall back to something else.
+
+  - type: callout
+    chapter: Exponential backoff
+    kind: info
+    title: "Exponential backoff"
+    body: "Wait `base × 2^attempt` seconds: 0.5, 1, 2, 4, 8... and never more than a **cap**. Each failure makes the client back off further, giving the provider room to recover."
+    say: >
+      The standard pattern is exponential backoff. Wait half a second, then one, then two, then four, doubling each time, but never more than a cap, here eight seconds.
+      Each failure makes the client back off further, which gives the provider room to recover.
+
+  - type: code
+    heading: "Four strategies, side by side"
+    title: naive_vs_backoff.py
+    file: source/lesson-02/naive_vs_backoff.py
+    steps:
+      - lines: "8-9"
+        note: "Exponential: double each time, capped at 8 s."
+        say: >
+          The exponential function doubles the wait each attempt, and min with the cap stops it growing forever.
+      - lines: "12-13"
+        note: "Full jitter: a random wait between 0 and the exponential value."
+        say: >
+          Full jitter picks a random wait, anywhere between zero and the exponential value. I'll explain why in a moment.
+      - lines: "16-19"
+        note: "Print the waits before retries 1 to 6 (seeded, so repeatable)."
+        say: >
+          And we print the wait before each of six retries, for four strategies. The random generator is seeded, so the numbers are the same every run.
+
+  - type: terminal
+    title: terminal — lesson-02
+    cwd: source/lesson-02
+    steps:
+      - cmd: python naive_vs_backoff.py
+        say: >
+          Immediate retries never wait. A fixed one second never adapts. Exponential grows, then stays at the cap.
+          And the jittered column is random, but always below the exponential value.
+
+  - type: diagram
+    chapter: Jitter
+    heading: "The thundering herd"
+    nodes:
+      - {id: down, label: Provider blips, sub: "1,000 calls fail at 12:00:00", x: 260, y: 300, w: 360, h: 140, tone: coral}
+      - {id: same, label: "Same backoff for all", sub: "all retry at 12:00:01, then 12:00:03 ...", x: 860, y: 140, w: 460, h: 130, tone: amber}
+      - {id: spread, label: "Backoff + jitter", sub: "retries spread over 0-1 s, 0-2 s ...", x: 860, y: 470, w: 460, h: 130, tone: teal}
+      - {id: spike, label: Spike after spike, sub: provider falls over again, x: 1480, y: 140, w: 360, h: 130, tone: coral}
+      - {id: smooth, label: Smooth load, sub: provider recovers, x: 1480, y: 470, w: 360, h: 130, tone: teal}
+    edges:
+      - {from: down, to: same}
+      - {from: down, to: spread}
+      - {from: same, to: spike}
+      - {from: spread, to: smooth}
+    say: >
+      So why jitter? Because of the thundering herd.
+    steps:
+      - show: [down]
+        focus: [down]
+        say: >
+          Picture a provider that blips for one second. A thousand of your agent's calls fail at exactly the same moment.
+      - show: [same, spike, "down->same", "same->spike"]
+        focus: [same, spike]
+        flow: ["down->same", "same->spike"]
+        say: >
+          With plain exponential backoff, they all compute the same wait, so all thousand retry at the same instant, then again together two seconds later.
+          The provider gets hit by spike after spike, and falls over again.
+      - show: [spread, smooth, "down->spread", "spread->smooth"]
+        focus: [spread, smooth]
+        flow: ["down->spread", "spread->smooth"]
+        say: >
+          With jitter, every client picks a different random wait, so the retries are spread out. The load is smooth, and the provider recovers.
+          This is why every major cloud provider recommends exponential backoff with jitter.
+
+  - type: run
+    chapter: A real retry loop
+    heading: "A retry loop: only retryable errors, backoff, jitter, a limit"
+    title: retry_demo.py
+    file: source/lesson-02/retry_demo.py
+    cwd: source/lesson-02
+    cmd: python retry_demo.py
+    steps:
+      - lines: "5-7"
+        note: "Which statuses are retryable. A FAKE provider: 503, then 429, then success."
+        say: >
+          First, the set of retryable status codes. And a fake provider, scripted to fail with five oh three, then four twenty-nine, then answer.
+      - lines: "18-20"
+        note: "At most `attempts` tries, each with a timeout."
+        say: >
+          The loop makes at most four attempts. Each call is wrapped in asyncio wait for, with a timeout, so a hanging call can't hang us.
+      - lines: "21-24"
+        note: "Permanent error, or the last attempt? Raise, don't retry."
+        say: >
+          On failure, we check two things. If the status isn't retryable, or this was the last attempt, we re-raise the error. No more retries.
+      - lines: "25-27"
+        out: "1-3"
+        note: "Wait: random between 0 and min(cap, base × 2^attempt)."
+        say: >
+          Otherwise we wait, using full jitter, and try again. The output shows two short waits, then the answer.
+          The waits are tiny here, fractions of a second, so the demo is quick. In production, start around half a second to a second.
+      - lines: "31-36"
+        out: "4"
+        note: "A 400 fails after exactly one try."
+        say: >
+          And when the fake provider returns four hundred, the loop gives up after exactly one try, because a bad request will never succeed.
+
+  - type: run
+    chapter: Timeouts
+    heading: "Timeouts: never wait forever"
+    title: timeout_demo.py
+    file: source/lesson-02/timeout_demo.py
+    cwd: source/lesson-02
+    cmd: python timeout_demo.py
+    say: >
+      Retries only help if each attempt ends. A call that hangs forever never fails, so it's never retried. That's why every call needs a timeout.
+    steps:
+      - lines: "6-8"
+        note: "A provider that stopped answering (here: 3 s)."
+        say: >
+          This fake call takes three seconds, standing in for a provider that has stopped answering.
+      - lines: "11-16"
+        out: "1"
+        note: "`asyncio.wait_for(..., timeout=0.5)` raises `TimeoutError`."
+        say: >
+          asyncio wait for gives it half a second. When time runs out, it cancels the call and raises a timeout error, which our retry loop treats as retryable.
+          Most SDKs also accept a timeout setting directly. Set it. The defaults are often minutes long.
+
+  - type: table
+    chapter: Good defaults
+    heading: "Sensible starting values"
+    columns: [Setting, Start with, Why]
+    widths: [1.3, 1.1, 2.4]
+    rows:
+      - {cells: ["Attempts", "3 to 5 in total", "more mostly adds waiting"], say: "Here are sensible starting values. Three to five attempts in total. More mostly adds waiting."}
+      - {cells: ["Base delay", "0.5 to 1 s", "long enough to let a blip pass"], say: "A base delay of half a second to a second."}
+      - {cells: ["Cap", "8 to 30 s", "an agent can't wait minutes"], say: "A cap between eight and thirty seconds. An interactive agent can't wait for minutes."}
+      - {cells: ["Timeout per call", "30 to 120 s", "long answers take time; streaming helps"], say: "A timeout per call of thirty seconds to two minutes, because long answers really do take time."}
+      - {cells: ["Retry-After", "always respect it", "the provider knows best"], say: "And if the provider sends a retry after header, respect it. It knows its own limits better than your formula. More on that in the next lesson.", tone: teal}
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "In `retry_demo.py`, change the script to `[503, 503, 503, 503, 200]`. With `attempts=4`, what happens? What is the smallest `attempts` value that succeeds?"
+    say: >
+      Pause and try. Script the fake provider to fail four times, then succeed. With four attempts, what happens? What's the smallest number of attempts that succeeds?
+    items:
+      - {text: "Predict, then run it.", say: "Predict first, then run it.", pause: 5}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "What is exponential backoff with jitter, and why both?"
+        a: "Backoff: wait `base × 2^attempt`, capped, so a struggling service gets more room after each failure. Jitter: randomise the wait, so many clients that failed together **don't retry together** (the thundering herd)."
+        trap: "Exponential backoff without jitter: everyone retries in lockstep."
+        say_q: "Interview corner. First: what is exponential backoff with jitter, and why do you need both?"
+        say_a: "Backoff doubles the wait after each failure, up to a cap, giving a struggling service room. Jitter randomises the wait, so clients that failed together don't retry together. The trap: backoff without jitter, where everyone retries in lockstep."
+      - q: "Why must retries have a limit?"
+        a: "Without one, a long outage turns every request into an endless wait and endless load. After the limit, **fail fast** or **fall back** to another provider."
+        trap: "Unlimited retries inside an agent loop that is itself retried: retries multiply."
+        say_q: "Second: why must retries have a limit?"
+        say_a: "Without one, a long outage turns every request into an endless wait and endless load. After the limit, fail fast or fall back. The trap: retries inside retries, where an agent loop retries a function that itself retries, and the attempts multiply."
+      - q: "Is it safe to retry every request?"
+        a: "Only if it is **idempotent**: repeating it has no extra effect. Asking a model is safe. A tool that sends an email or charges a card may not be: use an idempotency key, or don't retry it automatically."
+        trap: "Retrying a tool call that already succeeded but timed out on the way back."
+        say_q: "Third: is it safe to retry every request?"
+        say_a: "Only if it's idempotent, meaning repeating it has no extra effect. Asking a model is safe. A tool that sends an email or charges a card might do it twice. Use an idempotency key, or don't retry it automatically. The trap: a call that succeeded, but timed out on the way back."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "With base 1 s and cap 20 s, list the max waits before retries 1-6", say: "First: with a base of one second and a cap of twenty, list the maximum waits before retries one to six."}
+      - {text: "Add a `max_total_wait` to `with_retry`: stop when the waits so far would exceed it", say: "Second: add a max total wait to the retry function, and stop retrying when the waits so far would exceed it."}
+      - {text: "Make `with_retry` print the total time spent", say: "Third: make the retry function print the total time it spent."}
+      - {text: "Scenario: an agent tool charges a customer's card and the call times out. Should you retry? What would make it safe?", say: "And a scenario: a tool charges a customer's card, and the call times out. Should you retry? What would make it safe?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Why add jitter to exponential backoff?"
+    options:
+      - "To make each retry faster"
+      - "So clients that failed together don't all retry at the same moment"
+      - "To retry permanent errors safely"
+      - "Because providers require it"
+    answer: 1
+    explain: "Jitter spreads retries out in time, so a crowd of clients doesn't hit a recovering service in synchronized spikes."
+    say_question: >
+      Quick check. Why add jitter to exponential backoff?
+    say_answer: >
+      So clients that failed together don't all retry at the same moment.
+
+  - type: quiz
+    number: 2
+    question: "With base 0.5 s and cap 8 s, what is the longest possible wait before the 6th retry (attempt index 5)?"
+    options: ["2.5 s", "8 s", "16 s", "32 s"]
+    answer: 1
+    explain: "0.5 × 2^5 = 16 s, but the cap limits it to 8 s. With full jitter, the actual wait is anywhere from 0 to 8 s."
+    say_question: >
+      Second question. Base half a second, cap eight seconds. What's the longest possible wait before the sixth retry?
+    say_answer: >
+      Eight seconds. Half times two to the fifth is sixteen, but the cap limits it to eight.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 2 recap
+    items:
+      - {text: "Retry only retryable errors, and only a few times", say: "Retry only retryable errors, and only a few times."}
+      - {text: "Exponential backoff with a cap gives the provider room", say: "Exponential backoff with a cap gives the provider room to recover."}
+      - {text: "Jitter prevents the thundering herd", say: "Jitter prevents the thundering herd."}
+      - {text: "Every call needs a timeout; only idempotent calls are safe to retry", say: "Every call needs a timeout, and only idempotent calls are safe to retry."}
+    outro: >
+      Next: what to do when you need many calls at once, without getting rate limited.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 3
+    title: Rate-limit-aware concurrency
+    subtitle: Many calls, without getting blocked.
+    say: >
+      That's lesson two. See you in the next one.

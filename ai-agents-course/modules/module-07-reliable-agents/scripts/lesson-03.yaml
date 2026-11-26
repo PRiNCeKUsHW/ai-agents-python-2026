@@ -1,0 +1,234 @@
+module_title: Reliable and Efficient Agents
+title: "Rate-Limit-Aware Concurrency: Many Calls Without Getting Blocked"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 3
+    title: Rate-limit-aware concurrency
+    subtitle: Many calls at once, without getting blocked.
+    say: >
+      Agents often need many model calls at once: summarise fifty documents, check twenty search results, or serve many users.
+      Run them one by one and it's slow. Run them all at once and you hit the rate limit. In this lesson, you'll find the middle path.
+
+  - type: objectives
+    items:
+      - {text: "Explain the limits providers set: requests and tokens per minute", say: "You will be able to explain the limits providers set, on requests and tokens per minute."}
+      - {text: "Cap how many calls run at the same time with a semaphore", say: "Cap how many calls run at the same time, with a semaphore."}
+      - {text: "Read retry-after and rate-limit headers", say: "Read the retry after and rate limit headers a provider sends back."}
+      - {text: "Combine concurrency limits with retries safely", say: "And combine concurrency limits with retries, safely."}
+
+  - type: callout
+    chapter: Rate limits
+    kind: analogy
+    title: "A rate limit is a toll plaza"
+    body: "A toll plaza has a few booths. Cars can't all pass at once: there is a limit on **how many booths are open** (concurrency) and on **how many cars per minute** can pass (rate). Drive into a full plaza and you **wait**; ignore the barrier and you get **sent back**."
+    say: >
+      Think of a toll plaza on a highway. There are only a few booths, so there's a limit on how many cars pass at the same time, and on how many cars pass per minute.
+      If the plaza is full, you wait. Ignore the barrier, and you get sent back to the end of the queue. A model API's rate limit works exactly the same way.
+
+  - type: table
+    heading: "What providers limit"
+    columns: [Limit, Meaning, You see]
+    widths: [1.5, 2.4, 1.3]
+    rows:
+      - {cells: ["Requests per minute", "how many calls you may start", "429"], say: "Providers usually limit a few things. Requests per minute: how many calls you may start."}
+      - {cells: ["Tokens per minute", "input + output tokens you may use", "429"], say: "Tokens per minute: how many input and output tokens you may use. A few huge requests can hit this while the request limit is fine."}
+      - {cells: ["Concurrent requests", "calls running at the same moment", "429 or 529"], say: "Some also limit concurrent requests, how many calls run at the same moment."}
+      - {cells: ["Overloaded service", "the whole provider is busy, not just you", "529 / 503"], say: "And sometimes the whole provider is overloaded. That's not your limit at all, but the fix looks similar: slow down and retry later.", tone: amber}
+    outro: >
+      Your exact limits depend on your provider and your account tier. They're listed in your provider's console and documentation, and they're also sent back with every response, as we'll see.
+
+  - type: compare
+    chapter: Concurrency
+    heading: "One by one, all at once, or limited"
+    left:
+      title: "asyncio.gather(*all_100_calls)"
+      tone: coral
+      label: Too much
+      items:
+        - "100 calls start in the same millisecond"
+        - "Most of them get 429"
+        - "Retries pile up on top: even more 429s"
+    right:
+      title: "gather + Semaphore(5)"
+      tone: teal
+      label: Just right
+      items:
+        - "At most 5 calls run at any moment"
+        - "The rest wait their turn, in order"
+        - "Fast, and inside the limit"
+    steps:
+      - show: left
+        say: >
+          In module one you learned asyncio gather, which runs many calls concurrently. Point it at a hundred calls, and all hundred start in the same millisecond.
+          Most get a four twenty-nine, and then their retries pile up on top.
+      - show: right
+        say: >
+          The fix is a semaphore: a counter of free slots. At most five calls run at any moment. The others wait their turn. You keep most of the speed, and you stay inside the limit.
+
+  - type: run
+    heading: "asyncio.Semaphore: never more than 3 at once"
+    title: semaphore_demo.py
+    file: source/lesson-03/semaphore_demo.py
+    cwd: source/lesson-03
+    cmd: python semaphore_demo.py
+    steps:
+      - lines: "8-10"
+        note: "`async with limit:` waits until one of the 3 slots is free."
+        say: >
+          Each call enters async with limit. If all three slots are taken, it waits right there until one is free.
+      - lines: "11-15"
+        note: "Count how many are running, and remember the peak."
+        say: >
+          Inside, we count how many calls are running, remember the highest number we ever saw, and fake a network call of point two seconds.
+      - lines: "18-21"
+        note: "Semaphore(3) shared by all 10 calls, started with gather."
+        say: >
+          One semaphore with three slots, shared by all ten calls, and gather starts them all.
+      - lines: "22-23"
+        out: "1-2"
+        note: "Never more than 3 at once; 10 calls in ~0.8 s instead of 2 s."
+        say: >
+          The result: ten replies, in order, never more than three at once, and about point eight seconds in total. One by one would have taken two seconds.
+          Ten calls, three slots, so four rounds of point two seconds.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Change `Semaphore(3)` to `Semaphore(10)` and then to `Semaphore(1)`. Predict the peak and the total time for each before running."
+    say: >
+      Pause and try. Change the semaphore to ten slots, then to one. Predict the peak and the total time for each, then run it.
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: run
+    chapter: Reading the provider's headers
+    heading: "Ask the provider: rate-limit headers"
+    title: rate_headers.py
+    file: source/lesson-03/rate_headers.py
+    cwd: source/lesson-03
+    cmd: python rate_headers.py
+    say: >
+      You don't have to guess your limits. Providers send them back in response headers. The names differ between providers, so check your provider's documentation, but the ideas are the same.
+    steps:
+      - lines: "6-10"
+        note: "Example headers. Real names vary: check your provider's docs."
+        say: >
+          Here are example headers from a four twenty-nine response: retry after, the request limit, and how many requests remain in this window. Zero remaining.
+      - lines: "13-19"
+        note: "Retry-After is seconds, or an HTTP date."
+        say: >
+          Retry after can be a number of seconds, or a full date and time. This function handles both, and returns None when the header is missing.
+      - lines: "22-27"
+        out: "1-4"
+        note: "Wait what the provider asks for, not what your formula guesses."
+        say: >
+          So the provider asked for twelve seconds. The date form works out to thirty. And no header gives None, so we fall back to our own backoff.
+          The rule: when the provider tells you how long to wait, wait at least that long.
+
+  - type: diagram
+    chapter: Putting it together
+    heading: "Concurrency limit + retries, together"
+    nodes:
+      - {id: tasks, label: "100 tasks", sub: "agent work queue", x: 200, y: 300, w: 260, tone: amber}
+      - {id: sem, label: "Semaphore(5)", sub: "max 5 in flight", x: 620, y: 300, w: 300, tone: teal}
+      - {id: call, label: "Model call", sub: "with timeout", x: 1040, y: 300, w: 280, tone: violet}
+      - {id: ok, label: Result, sub: "slot released", x: 1480, y: 140, w: 260, tone: teal}
+      - {id: wait, label: "429: wait", sub: "retry-after or backoff + jitter", x: 1480, y: 470, w: 380, tone: coral}
+    edges:
+      - {from: tasks, to: sem}
+      - {from: sem, to: call}
+      - {from: call, to: ok}
+      - {from: call, to: wait}
+      - {from: wait, to: call, dashed: true, bend: 0.3}
+    say: >
+      Here's how the pieces fit together.
+    steps:
+      - show: [tasks, sem, "tasks->sem"]
+        focus: [sem]
+        say: >
+          A hundred tasks go through one semaphore, so at most five are in flight.
+      - show: [call, ok, "sem->call", "call->ok"]
+        focus: [call, ok]
+        flow: ["sem->call", "call->ok"]
+        say: >
+          Each makes its call, with a timeout. On success, the slot is released for the next task.
+      - show: [wait, "call->wait", "wait->call"]
+        focus: [wait]
+        caption: "Keep the slot while you wait, so retries don't add extra load"
+        say: >
+          On a four twenty-nine, it waits, using retry after, or backoff with jitter, and retries. One subtle detail: the retry happens inside the slot, so retries never push you above five calls at once.
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How do you send 1,000 LLM requests quickly without hitting rate limits?"
+        a: "Run them concurrently with **asyncio** but cap in-flight calls with a **Semaphore** sized to your limit; retry 429s with backoff, jitter and `retry-after`; for big jobs, use the provider's **batch API** if it has one."
+        trap: "`asyncio.gather` on all 1,000 at once."
+        say_q: "Interview corner. First: how do you send a thousand L L M requests quickly without hitting rate limits?"
+        say_a: "Run them concurrently with asyncio, but cap the calls in flight with a semaphore sized to your limit. Retry four twenty-nines with backoff, jitter and retry after. And for big offline jobs, use the provider's batch API if it has one. The trap: gather on all thousand at once."
+      - q: "What's the difference between a concurrency limit and a rate limit?"
+        a: "Concurrency = how many calls run **at the same moment**. Rate = how many calls (or tokens) **per time window**. Short calls can hit the rate limit with low concurrency; long calls can hit concurrency limits at a low rate."
+        trap: "Assuming a semaphore alone guarantees you stay under a per-minute limit."
+        say_q: "Second: what's the difference between a concurrency limit and a rate limit?"
+        say_a: "Concurrency is how many calls run at the same moment. Rate is how many calls, or tokens, per time window. Very short calls can hit the rate limit even with low concurrency. The trap: assuming a semaphore alone keeps you under a per-minute limit."
+      - q: "What should you do with a `retry-after` header?"
+        a: "Wait at least that long before retrying; it may be seconds or an HTTP date. If it's longer than your request can afford, **fail over** to another provider instead of waiting."
+        trap: "Ignoring it and retrying with your own short backoff."
+        say_q: "Third: what should you do with a retry after header?"
+        say_a: "Wait at least that long. It may be seconds, or an HTTP date. If it's longer than your request can afford, fail over to another provider instead. The trap: ignoring it and retrying sooner."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "20 calls of 0.5 s with `Semaphore(4)`: how long in total?", say: "First: twenty calls of half a second each, with a semaphore of four. How long in total?"}
+      - {text: "Make `retry_after_seconds` reject negative or non-numeric junk safely", say: "Second: make retry after seconds handle junk values, like a negative number or random text, safely."}
+      - {text: "Add a requests-per-minute limit: at most N `starts` per 60 s window", say: "Third: add a requests per minute limit, at most N calls started in any sixty second window."}
+      - {text: "Scenario: 10 users each start an agent that makes 30 calls. Your limit is 50 requests/min. Design the limits.", say: "And a scenario: ten users each start an agent that makes thirty calls, and your limit is fifty requests a minute. Design the limits.", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "10 calls of 0.2 s each, `Semaphore(5)`. About how long in total?"
+    options: ["0.2 s", "0.4 s", "1.0 s", "2.0 s"]
+    answer: 1
+    explain: "Two rounds of 5 calls, 0.2 s each: about 0.4 s."
+    say_question: >
+      Quick check. Ten calls of point two seconds, with a semaphore of five. About how long in total?
+    say_answer: >
+      About point four seconds. Two rounds of five.
+
+  - type: quiz
+    number: 2
+    question: "A 429 arrives with `retry-after: 20`. Your backoff formula says wait 1.3 s. What do you do?"
+    options: ["Wait 1.3 s", "Wait at least 20 s (or fail over)", "Retry immediately", "Give up: 429 is permanent"]
+    answer: 1
+    explain: "The provider's retry-after wins over your own estimate. If 20 s is too long for this request, fall back to another provider."
+    say_question: >
+      Second question. A four twenty-nine arrives with retry after twenty. Your formula says one point three seconds. What do you do?
+    say_answer: >
+      Wait at least twenty seconds, or fail over to another provider. The provider's number wins.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 3 recap
+    items:
+      - {text: "Providers limit requests and tokens per minute, and sometimes concurrency", say: "Providers limit requests and tokens per minute, and sometimes concurrency."}
+      - {text: "`asyncio.Semaphore` caps calls in flight", say: "A semaphore caps the number of calls in flight."}
+      - {text: "Read `retry-after` and rate-limit headers; the provider knows best", say: "Read retry after and the rate limit headers. The provider knows best."}
+      - {text: "Retry inside the slot, so retries don't add load", say: "And retry inside the slot, so retries never add extra load."}
+    outro: >
+      Next: what to do when a provider isn't just busy, but down. Circuit breakers.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 4
+    title: Circuit breakers
+    subtitle: Stop calling a service that is down.
+    say: >
+      That's lesson three. See you in the next one.

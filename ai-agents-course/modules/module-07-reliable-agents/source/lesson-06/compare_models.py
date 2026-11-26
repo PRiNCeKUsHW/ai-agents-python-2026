@@ -2,7 +2,7 @@
 cases = ["refund policy", "summarize ticket", "extract dates", "SQL question", "tone rewrite",
          "math word problem", "JSON output", "long contract"]
 passed = {  # which cases each model got right in our (fake) test run
-    "small": {"refund policy", "summarize ticket", "extract dates", "tone rewrite", "JSON output"},
+    "small": {"refund policy", "summarize ticket", "extract dates", "tone rewrite"},
     "large": set(cases) - {"long contract"},
 }
 cost_per_call = {"small": 0.0002, "large": 0.0030}  # example prices

@@ -23,13 +23,17 @@ def ask(chain: list[FakeClient], prompt: str, keys: tuple[str, ...]) -> dict[str
             data = json.loads(client.complete(prompt))
             if not all(k in data for k in keys):
                 raise ValueError(f"missing keys {keys}")
-            print(f"  {client.name:<12} ok")
+            print(f"{client.name}: ok")
             return data
         except (ProviderDown, ValueError) as err:  # ValueError also covers bad JSON
-            print(f"  {client.name:<12} failed: {err} -> next")
+            print(f"{client.name}: {type(err).__name__} -> next")
     raise RuntimeError("all providers failed")
 
 
-chain = [FakeClient("fake-openai", up=False), FakeClient("fake-gemini", up=True, reply="Sure! {answer:"),
-         FakeClient("fake-claude", up=True), FakeClient("fake-ollama", up=True)]
+chain = [
+    FakeClient("fake-openai", up=False),  # down: 503
+    FakeClient("fake-gemini", up=True, reply="Sure! {answer:"),  # up, but broken JSON
+    FakeClient("fake-claude", up=True),
+    FakeClient("fake-ollama", up=True),  # the local model: last resort
+]
 print(ask(chain, "Is the payment service healthy?", keys=("answer", "confidence")))

@@ -1,0 +1,636 @@
+1
+00:00:00,900 --> 00:00:04,812
+Welcome to Module 7,
+Reliable and Efficient Agents.
+
+2
+00:00:05,162 --> 00:00:09,872
+In Part Two you built agents from
+scratch: the loop, tools, and memory.
+
+3
+00:00:10,222 --> 00:00:11,775
+They work on your laptop.
+
+4
+00:00:12,125 --> 00:00:18,337
+But in production, the model API they
+depend on will be slow, overloaded, or down,
+
+5
+00:00:18,337 --> 00:00:20,609
+sometimes several times a day.
+
+6
+00:00:20,959 --> 00:00:26,046
+This module makes your agents survive
+that, and spend less money while they do it.
+
+7
+00:00:27,846 --> 00:00:33,532
+By the end of this lesson, you will be
+able to name the ways a model API call fails
+
+8
+00:00:33,532 --> 00:00:34,422
+in real life.
+
+9
+00:00:35,022 --> 00:00:40,284
+Tell temporary failures, which are
+worth retrying, from permanent ones, which are
+
+10
+00:00:40,284 --> 00:00:40,544
+not.
+
+11
+00:00:41,144 --> 00:00:47,122
+Explain why an agent that makes many
+calls fails far more often than a single call.
+
+12
+00:00:47,722 --> 00:00:51,366
+And know the tools this
+module builds to fix all of this.
+
+13
+00:00:53,166 --> 00:00:57,037
+Think of a model API as
+a busy restaurant kitchen.
+
+14
+00:00:57,387 --> 00:00:59,162
+Most orders come out fine.
+
+15
+00:00:59,512 --> 00:01:01,546
+But sometimes the kitchen is slow.
+
+16
+00:01:01,896 --> 00:01:06,046
+Sometimes it says, too many
+orders right now, come back in a minute.
+
+17
+00:01:06,396 --> 00:01:07,961
+Sometimes it is closed.
+
+18
+00:01:08,311 --> 00:01:11,260
+And sometimes the
+problem is your order itself.
+
+19
+00:01:11,610 --> 00:01:16,829
+A good waiter handles each of these
+differently, and that is exactly what our code
+
+20
+00:01:16,829 --> 00:01:17,911
+must learn to do.
+
+21
+00:01:19,711 --> 00:01:22,228
+Here are the failures
+you will actually meet.
+
+22
+00:01:22,578 --> 00:01:24,168
+First, too many requests.
+
+23
+00:01:24,518 --> 00:01:30,192
+The provider answers with status four
+twenty-nine, often with a retry after header
+
+24
+00:01:30,192 --> 00:01:31,853
+saying how long to wait.
+
+25
+00:01:32,203 --> 00:01:33,335
+That's temporary.
+
+26
+00:01:33,935 --> 00:01:39,539
+Second, the provider is overloaded or
+broken, and returns a five hundred class
+
+27
+00:01:39,539 --> 00:01:39,970
+error.
+
+28
+00:01:40,320 --> 00:01:42,084
+Usually temporary too.
+
+29
+00:01:42,684 --> 00:01:46,974
+Third, no answer in time: a
+timeout, or a dropped connection.
+
+30
+00:01:47,324 --> 00:01:48,776
+Usually temporary.
+
+31
+00:01:49,376 --> 00:01:55,908
+And fourth, your request itself is
+wrong: a bad parameter, a missing or invalid API
+
+32
+00:01:55,908 --> 00:01:59,056
+key, or a model name that doesn't exist.
+
+33
+00:01:59,406 --> 00:02:02,949
+Sending the same request
+again can never fix these.
+
+34
+00:02:03,549 --> 00:02:09,675
+There's also a quieter failure: the call
+succeeds, but the answer is unusable, like
+
+35
+00:02:09,675 --> 00:02:10,561
+broken JSON.
+
+36
+00:02:10,911 --> 00:02:12,862
+We'll handle that in lesson six.
+
+37
+00:02:14,662 --> 00:02:16,372
+Let's see what this looks like.
+
+38
+00:02:16,722 --> 00:02:20,338
+This script calls a
+fake model API twenty times.
+
+39
+00:02:20,688 --> 00:02:26,980
+It's fake on purpose: seeded, so every
+run is identical, and it needs no API key.
+
+40
+00:02:27,580 --> 00:02:31,584
+The fake API picks an
+outcome at random, from a fixed seed.
+
+41
+00:02:31,934 --> 00:02:34,250
+Six out of ten outcomes are success.
+
+42
+00:02:34,600 --> 00:02:39,756
+The other four are a rate limit, a
+server error, a timeout, and a bad request.
+
+43
+00:02:40,106 --> 00:02:42,016
+That's a deliberately bad day.
+
+44
+00:02:42,366 --> 00:02:46,477
+Real APIs usually do much
+better, but bad days happen.
+
+45
+00:02:47,077 --> 00:02:53,753
+Like a real SDK, every failure raises an
+exception, and success returns the answer.
+
+46
+00:02:54,353 --> 00:02:57,313
+We call it twenty
+times and count each outcome.
+
+47
+00:02:57,913 --> 00:03:03,147
+The result: fourteen successes, three
+timeouts, two bad requests, and one rate
+
+48
+00:03:03,147 --> 00:03:03,549
+limit.
+
+49
+00:03:03,899 --> 00:03:05,750
+Six failures out of twenty.
+
+50
+00:03:06,100 --> 00:03:10,851
+An agent with no error handling
+would have crashed on the very first one.
+
+51
+00:03:12,651 --> 00:03:17,168
+Now here's why this matters so
+much more for agents than for chatbots.
+
+52
+00:03:17,518 --> 00:03:19,942
+A chatbot makes one call per answer.
+
+53
+00:03:20,292 --> 00:03:26,310
+An agent makes many: it plans, calls a
+tool, reads the result, and calls the model
+
+54
+00:03:26,310 --> 00:03:26,750
+again.
+
+55
+00:03:27,100 --> 00:03:29,160
+Every call is a link in a chain.
+
+56
+00:03:29,510 --> 00:03:32,088
+If any link breaks, the whole task fails.
+
+57
+00:03:33,888 --> 00:03:39,846
+If every call must succeed, the chance
+that the whole task succeeds is the per-call
+
+58
+00:03:39,846 --> 00:03:43,364
+success rate,
+multiplied by itself once per step.
+
+59
+00:03:43,964 --> 00:03:49,611
+Even at ninety nine percent per call, a
+twenty-step task only succeeds about eighty
+
+60
+00:03:49,611 --> 00:03:51,244
+two percent of the time.
+
+61
+00:03:51,594 --> 00:03:53,829
+Almost one task in five fails.
+
+62
+00:03:54,429 --> 00:03:59,893
+And at ninety percent per call, a
+twenty-step agent succeeds only twelve percent of
+
+63
+00:03:59,893 --> 00:04:00,486
+the time.
+
+64
+00:04:00,836 --> 00:04:02,739
+Almost every task fails.
+
+65
+00:04:03,089 --> 00:04:07,544
+This is the real reason
+agents feel unreliable in production.
+
+66
+00:04:07,894 --> 00:04:09,210
+Not bad prompts.
+
+67
+00:04:09,560 --> 00:04:11,803
+Small failure rates, multiplied.
+
+68
+00:04:13,603 --> 00:04:15,442
+Pause the video and try this.
+
+69
+00:04:15,792 --> 00:04:22,363
+In flaky api dot py, make a hundred
+calls instead of twenty, and change the seed to
+
+70
+00:04:22,363 --> 00:04:22,679
+one.
+
+71
+00:04:23,029 --> 00:04:25,528
+Before you run it,
+guess how many will fail.
+
+72
+00:04:25,878 --> 00:04:27,154
+Then check your guess.
+
+73
+00:04:27,754 --> 00:04:29,262
+Guess first, then run it.
+
+74
+00:04:36,062 --> 00:04:41,370
+Every error handler in this module
+starts with one question: is this failure
+
+75
+00:04:41,370 --> 00:04:42,976
+temporary or permanent?
+
+76
+00:04:43,326 --> 00:04:49,355
+Temporary failures, like rate limits,
+server errors and timeouts, may succeed if you
+
+77
+00:04:49,355 --> 00:04:50,504
+try again later.
+
+78
+00:04:51,104 --> 00:04:52,980
+Permanent failures never will.
+
+79
+00:04:53,330 --> 00:04:59,887
+A bad request, a wrong API key, or a
+model that doesn't exist will fail in exactly
+
+80
+00:04:59,887 --> 00:05:01,806
+the same way every time.
+
+81
+00:05:02,156 --> 00:05:07,645
+Retrying them only wastes time, and
+with a rate limit, it can even make things
+
+82
+00:05:07,645 --> 00:05:08,068
+worse.
+
+83
+00:05:09,868 --> 00:05:15,550
+Here is everything this module builds,
+piece by piece, and in lessons nine and ten,
+
+84
+00:05:15,550 --> 00:05:17,535
+all together, in one project.
+
+85
+00:05:18,135 --> 00:05:24,069
+A cache answers repeated questions for
+free, and a router sends easy work to a cheap
+
+86
+00:05:24,069 --> 00:05:26,612
+model and hard work to a strong one.
+
+87
+00:05:27,212 --> 00:05:32,674
+Retries with backoff survive short
+failures, and a circuit breaker stops you from
+
+88
+00:05:32,674 --> 00:05:34,966
+hammering a provider that is down.
+
+89
+00:05:35,566 --> 00:05:41,479
+A fallback chain moves to another
+provider, or to a local model, when the first one
+
+90
+00:05:41,479 --> 00:05:41,907
+fails.
+
+91
+00:05:42,507 --> 00:05:48,257
+And budgets plus context engineering
+keep the cost of every request under control.
+
+92
+00:05:48,607 --> 00:05:52,110
+Every piece is small,
+plain Python that you can test.
+
+93
+00:05:53,910 --> 00:05:55,051
+Interview corner.
+
+94
+00:05:55,401 --> 00:06:00,646
+First question: which HTTP
+errors should an L L M client retry?
+
+95
+00:06:03,246 --> 00:06:08,832
+Four twenty-nine, after waiting, five
+hundred class errors, timeouts, and connection
+
+96
+00:06:08,832 --> 00:06:09,297
+errors.
+
+97
+00:06:09,647 --> 00:06:13,655
+Not four hundred, four oh one,
+four oh three, or four oh four.
+
+98
+00:06:14,005 --> 00:06:19,735
+The trap: retrying everything, which
+hides a broken API key and burns through your
+
+99
+00:06:19,735 --> 00:06:20,504
+rate limit.
+
+100
+00:06:21,104 --> 00:06:26,643
+Second question: why do agents
+fail more often than single L L M calls?
+
+101
+00:06:29,243 --> 00:06:31,991
+Because an agent task is a chain of calls.
+
+102
+00:06:32,341 --> 00:06:37,400
+Task success is roughly the per-call
+success raised to the number of steps.
+
+103
+00:06:37,750 --> 00:06:42,625
+Ninety nine percent over twenty
+steps is only about eighty two percent.
+
+104
+00:06:42,975 --> 00:06:47,703
+The trap: blaming the prompt, when
+the real cause is compounding failures.
+
+105
+00:06:48,303 --> 00:06:52,647
+Third: what does a four twenty-nine
+mean, and what should the client do?
+
+106
+00:06:55,247 --> 00:06:58,871
+You sent too many requests
+or tokens for your rate limit.
+
+107
+00:06:59,221 --> 00:07:05,048
+Wait, using retry after when it's
+there, then retry with backoff, and reduce how
+
+108
+00:07:05,048 --> 00:07:06,723
+many calls run at once.
+
+109
+00:07:07,073 --> 00:07:12,085
+The trap: retrying immediately in a
+tight loop, which keeps you rate limited.
+
+110
+00:07:13,885 --> 00:07:14,991
+Practice time.
+
+111
+00:07:15,341 --> 00:07:17,482
+Pause the video and work through these.
+
+112
+00:07:18,082 --> 00:07:21,726
+First: classify these
+as retry or don't retry.
+
+113
+00:07:22,076 --> 00:07:27,488
+Four twenty-nine, four oh one, five oh
+three, a timeout, four oh four, and five
+
+114
+00:07:27,488 --> 00:07:28,311
+twenty-nine.
+
+115
+00:07:28,911 --> 00:07:34,570
+Second: using agent steps dot py, how
+many steps can an agent with ninety five
+
+116
+00:07:34,570 --> 00:07:39,142
+percent per-call success take,
+and still succeed half the time?
+
+117
+00:07:39,742 --> 00:07:46,239
+Third: change flaky api dot py so it also
+counts how many of the failures were worth
+
+118
+00:07:46,239 --> 00:07:46,935
+retrying.
+
+119
+00:07:47,535 --> 00:07:52,779
+And a scenario: your agent works all
+morning, then fails every request for ten
+
+120
+00:07:52,779 --> 00:07:54,460
+minutes around lunchtime.
+
+121
+00:07:54,810 --> 00:07:56,706
+List three possible causes.
+
+122
+00:08:04,506 --> 00:08:05,364
+Quick check.
+
+123
+00:08:05,714 --> 00:08:07,708
+A call fails with four oh one.
+
+124
+00:08:08,058 --> 00:08:09,446
+What should your code do?
+
+125
+00:08:15,646 --> 00:08:16,973
+Stop and report it.
+
+126
+00:08:17,323 --> 00:08:23,161
+Four oh one means the key is missing
+or invalid, and the same request will fail
+
+127
+00:08:23,161 --> 00:08:23,974
+every time.
+
+128
+00:08:25,774 --> 00:08:26,953
+Second question.
+
+129
+00:08:27,303 --> 00:08:30,405
+Each call succeeds
+ninety five percent of the time.
+
+130
+00:08:30,755 --> 00:08:33,223
+How often does a ten-step task succeed?
+
+131
+00:08:39,423 --> 00:08:40,896
+About sixty percent.
+
+132
+00:08:41,246 --> 00:08:45,291
+Point nine five to the
+power of ten is roughly point six.
+
+133
+00:08:47,091 --> 00:08:52,732
+Model calls fail with rate limits,
+server errors, timeouts, bad requests, and
+
+134
+00:08:52,732 --> 00:08:53,978
+unusable answers.
+
+135
+00:08:54,578 --> 00:08:58,188
+Retry temporary
+failures, and never permanent ones.
+
+136
+00:08:58,788 --> 00:09:04,367
+Agents chain many calls, so small
+failure rates multiply into failed tasks.
+
+137
+00:09:04,967 --> 00:09:10,422
+The fix is a toolkit: cache, route,
+retry, break the circuit, fall back, and budget.
+
+138
+00:09:11,022 --> 00:09:16,236
+In the next lesson, we write retries
+properly: exponential backoff, jitter, and
+
+139
+00:09:16,236 --> 00:09:16,830
+timeouts.
+
+140
+00:09:18,630 --> 00:09:19,844
+That's lesson one.
+
+141
+00:09:20,194 --> 00:09:21,726
+See you in the next one.

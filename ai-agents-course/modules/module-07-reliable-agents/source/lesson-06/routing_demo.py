@@ -14,7 +14,9 @@ def fake_model(model: str, task: str) -> str:
 
 
 def looks_valid(task: str, answer: str) -> bool:
-    return answer.startswith("{") and answer.endswith("}") if "json" in task.lower() else bool(answer)
+    if "json" in task.lower():
+        return answer.startswith("{") and answer.endswith("}")
+    return bool(answer)
 
 
 tasks = ["Translate 'hello' to Hindi", "Compare two database designs",

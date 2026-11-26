@@ -23,7 +23,7 @@ async def with_retry(attempts: int = 4, base: float = 0.05, cap: float = 1.0) ->
             if status not in RETRYABLE or attempt == attempts - 1:
                 raise
             wait = rng.uniform(0, min(cap, base * 2 ** attempt))
-            print(f"attempt {attempt + 1} failed with {status}; waiting {wait:.3f} s")
+            print(f"try {attempt + 1}: {status}, wait {wait:.3f} s")
             await asyncio.sleep(wait)
     raise AssertionError("unreachable")
 
@@ -33,4 +33,4 @@ script[:] = [400]
 try:
     asyncio.run(with_retry())
 except ConnectionError as err:
-    print(f"400 is not retryable: failed after 1 attempt ({err.args[0]})")
+    print(f"{err.args[0]}: not retryable, 1 try")

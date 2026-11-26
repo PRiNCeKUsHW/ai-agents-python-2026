@@ -13,7 +13,7 @@ async def main() -> None:
     try:
         await asyncio.wait_for(slow_model_call(), timeout=0.5)
     except TimeoutError:
-        print(f"gave up after {time.perf_counter() - start:.1f} s instead of waiting 3 s")
+        print(f"gave up after {time.perf_counter() - start:.1f} s, not 3 s")
 
 
 asyncio.run(main())

@@ -1,0 +1,217 @@
+module_title: Reliable and Efficient Agents
+title: "Caching: Response Caches and Prompt Caching"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 7
+    title: Caching
+    subtitle: Response caches and prompt caching.
+    say: >
+      The fastest, cheapest, and most reliable model call is the one you never make.
+      In this lesson you'll learn two kinds of caching: a response cache in your own code, and prompt caching offered by the providers themselves.
+
+  - type: objectives
+    items:
+      - {text: "Build a response cache with a stable key and a time-to-live", say: "You will build a response cache, with a stable key and a time to live."}
+      - {text: "Decide what is safe to cache, and what never is", say: "Decide what's safe to cache, and what never is."}
+      - {text: "Explain provider prompt caching and when it saves money", say: "Explain provider prompt caching, and when it saves money."}
+      - {text: "Measure cache hits", say: "And measure your cache hits."}
+
+  - type: callout
+    chapter: Response caching
+    kind: analogy
+    title: "A response cache is a FAQ sheet at the help desk"
+    body: "If the help desk answers \"what are your opening hours?\" fifty times a day, it writes the answer on a **FAQ sheet**. The next person gets it **instantly**, without bothering the expert. When the hours change, the sheet must be **updated**: that's the time-to-live."
+    say: >
+      Think of a help desk that gets asked about opening hours fifty times a day. Sooner or later they write the answer on a FAQ sheet, and the next person gets it instantly, without bothering anyone.
+      But when the hours change, the sheet must be updated. That's what a time to live is for.
+
+  - type: run
+    heading: "A response cache in 15 lines"
+    title: cache_demo.py
+    file: source/lesson-07/cache_demo.py
+    cwd: source/lesson-07
+    cmd: python cache_demo.py
+    say: >
+      Here's a response cache, in front of a fake model that takes point three seconds per call, standing in for a slow, paid API.
+    steps:
+      - lines: "9-13"
+        note: "A FAKE model: slow (0.3 s), and it counts how many paid calls we make."
+        say: >
+          The fake model counts every call, so we can see how many we'd pay for.
+      - lines: "16-17"
+        note: "The cache: key → (time saved, answer). TTL = how long an answer stays fresh."
+        say: >
+          The cache is a dictionary from a key to the time we saved the answer, and the answer. The time to live is ten minutes.
+      - lines: "21"
+        note: "The key: every input that changes the answer: model, prompt, temperature."
+        say: >
+          The key is a hash of everything that changes the answer: the model, the prompt, and the temperature. Leave one out, and you'll return the wrong cached answer.
+      - lines: "22-27"
+        note: "Fresh hit: return it. Otherwise call the model and store the answer."
+        say: >
+          If there's a fresh entry, return it. Otherwise call the model, and store the answer with the current time.
+      - lines: "30-34"
+        out: "1-5"
+        note: "4 questions, 2 paid calls. Note: different capitalisation = a different key."
+        say: >
+          Four questions. The first is a miss, point three seconds. The second is a hit, instant. The third differs only in a lowercase w, so it's a different key, and a miss.
+          The fourth is a hit. Two paid calls for four questions.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Normalise the prompt before hashing (`prompt.strip().lower()`). How many paid calls now? Then set `TTL = 0`. How many?"
+    say: >
+      Pause and try. Normalise the prompt before hashing, with strip and lower. How many paid calls now? Then set the time to live to zero.
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: compare
+    chapter: What to cache
+    heading: "What to cache, and what never to cache"
+    left:
+      title: "Good to cache"
+      tone: teal
+      label: Cache
+      items:
+        - "FAQ-style questions with stable answers"
+        - "Embeddings of the same text"
+        - "Summaries of a document that hasn't changed"
+        - "Deterministic tasks (temperature 0)"
+    right:
+      title: "Never cache"
+      tone: coral
+      label: Don't
+      items:
+        - "Answers that depend on live data (prices, stock, \"today\")"
+        - "Per-user private data shared across users"
+        - "Creative tasks where variety is the point"
+        - "Errors (a cached 503 is still a 503)"
+    steps:
+      - show: left
+        say: >
+          What's safe to cache? Questions with stable answers, embeddings of the same text, summaries of a document that hasn't changed, and deterministic tasks run at temperature zero.
+      - show: right
+        say: >
+          And what should you never cache? Answers that depend on live data. Private answers that might leak to another user, so include the user in the key, or don't cache. Creative tasks, where variety is the point. And errors. A cached failure is still a failure.
+
+  - type: callout
+    chapter: Prompt caching
+    kind: analogy
+    title: "Prompt caching: the provider remembers your long, unchanging prefix"
+    body: "Many requests start with the **same long prefix**: a big system prompt, tool definitions, a handbook. With prompt caching, the provider **processes that prefix once**, and later requests that start with the **exact same prefix** read it from cache: **cheaper and faster**. The question at the end can be different every time."
+    say: >
+      Now the second kind: prompt caching, done by the provider. Many of your requests start with the same long prefix: a big system prompt, tool definitions, or a whole handbook.
+      With prompt caching, the provider processes that prefix once. Later requests that start with exactly the same prefix read it from the cache, which is cheaper and faster. And unlike a response cache, the question at the end can be different every time.
+
+  - type: code
+    heading: "Prompt caching with the Anthropic API"
+    title: prompt_cache.py
+    file: source/lesson-07/prompt_cache.py
+    say: >
+      Here's what it looks like with the Anthropic API. It's a sketch: it needs a key to run. Other providers offer prompt caching too, some automatically. Check your provider's docs for the details and the minimum length.
+    steps:
+      - lines: "5-6"
+        note: "A long text that is identical in every request."
+        say: >
+          A long handbook, thousands of tokens, identical in every request.
+      - lines: "11-15"
+        note: "`cache_control` marks the end of the prefix to cache."
+        say: >
+          The system prompt is a list of blocks, and cache control on the handbook block marks the end of the prefix to cache. Everything up to that point is cached.
+      - lines: "16"
+        note: "The user's question changes every time: it comes after the cached prefix."
+        say: >
+          The user's question comes after the cached part, so it can change every time.
+      - lines: "18-19"
+        note: "Usage shows tokens written to the cache, read from the cache, and uncached."
+        say: >
+          And the usage tells you what happened: tokens written to the cache on the first call, tokens read from the cache on later calls, and the uncached input tokens.
+          Cache reads are billed at a fraction of the normal input price, which is where the savings come from.
+
+  - type: table
+    heading: "Two caches, side by side"
+    columns: [" ", Response cache, Prompt caching]
+    widths: [1.2, 2, 2]
+    rows:
+      - {cells: ["Where", "your code", "the provider"], say: "Two caches, side by side. A response cache lives in your code. Prompt caching lives at the provider."}
+      - {cells: ["Saves", "the whole call", "processing of the repeated prefix"], say: "A response cache saves the whole call. Prompt caching saves the processing of the repeated prefix."}
+      - {cells: ["Needs", "the exact same request", "the exact same beginning"], say: "A response cache needs exactly the same request. Prompt caching only needs exactly the same beginning."}
+      - {cells: ["Best for", "repeated questions", "long system prompts, tools, documents"], say: "So a response cache is best for repeated questions, and prompt caching is best for long system prompts, tool definitions, and documents.", tone: teal}
+    outro: >
+      They work well together. And one practical tip for prompt caching: put the stable content first, and the changing content last. Anything that changes early in the prompt breaks the cache for everything after it.
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "What goes into a response-cache key?"
+        a: "Everything that changes the answer: model, full prompt (system + messages), temperature and other parameters, tool definitions, and the user or tenant if answers are private. Hash it for a fixed-length key."
+        trap: "Keying only on the user's question, so different models or users share answers."
+        say_q: "Interview corner. First: what goes into a response cache key?"
+        say_a: "Everything that changes the answer: the model, the full prompt, temperature and other parameters, tool definitions, and the user, if answers are private. Hash it for a fixed-length key. The trap: keying only on the question, so different models or users share answers."
+      - q: "How does provider prompt caching differ from a response cache?"
+        a: "Prompt caching reuses the provider's processing of an identical **prefix**, so different questions after the same long system prompt get cheaper and faster. A response cache returns a stored **answer** for an identical **request**."
+        trap: "Putting a timestamp or user name at the start of the system prompt, which changes the prefix and defeats the cache."
+        say_q: "Second: how does provider prompt caching differ from a response cache?"
+        say_a: "Prompt caching reuses the provider's processing of an identical prefix, so different questions after the same long system prompt get cheaper. A response cache returns a stored answer for an identical request. The trap: a timestamp at the start of the system prompt, which changes the prefix every time."
+      - q: "How do you know a cache is helping?"
+        a: "Measure the **hit rate** (hits / lookups), saved cost and latency, and watch for stale answers. A cache with a 2% hit rate adds complexity for nothing."
+        trap: "Adding a cache without measuring it."
+        say_q: "Third: how do you know a cache is helping?"
+        say_a: "Measure the hit rate, hits divided by lookups, plus the saved cost and latency, and watch for stale answers. A cache with a two percent hit rate is complexity for nothing. The trap: adding a cache and never measuring it."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "Print the hit rate at the end of `cache_demo.py`", say: "First: print the cache hit rate at the end of cache demo."}
+      - {text: "Add a `max_items` limit that drops the oldest entry", say: "Second: add a maximum number of items, and drop the oldest entry when it's full."}
+      - {text: "Add `user_id` to the key. Two users ask the same question: how many paid calls?", say: "Third: add a user id to the key. Two users ask the same question. How many paid calls now, and when is that right?"}
+      - {text: "Scenario: an agent answers \"What is our refund policy?\" from a 20-page handbook. Where would you use each cache?", say: "And a scenario: an agent answers questions from a twenty page handbook. Where would you use each kind of cache?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Which answer should NOT be stored in a response cache?"
+    options: ["\"What is HTTP 429?\"", "The summary of an unchanged PDF", "\"What is the stock price right now?\"", "An embedding of a product description"]
+    answer: 2
+    explain: "Live data changes every minute; a cached answer would be wrong."
+    say_question: >
+      Quick check. Which answer should not be stored in a response cache?
+    say_answer: >
+      The current stock price. Live data changes, so a cached answer would be wrong.
+
+  - type: quiz
+    number: 2
+    question: "For prompt caching, where should the parts of a prompt that change go?"
+    options: ["At the start", "At the end, after the stable prefix", "In the middle", "It doesn't matter"]
+    answer: 1
+    explain: "Only an identical prefix is reused, so stable content first, changing content last."
+    say_question: >
+      Second question. For prompt caching, where should the changing parts of a prompt go?
+    say_answer: >
+      At the end, after the stable prefix.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 7 recap
+    items:
+      - {text: "A response cache: key = everything that changes the answer; add a TTL", say: "A response cache keys on everything that changes the answer, with a time to live."}
+      - {text: "Never cache live data, private data across users, or errors", say: "Never cache live data, private data across users, or errors."}
+      - {text: "Prompt caching reuses a long, identical prefix at the provider", say: "Prompt caching reuses a long, identical prefix at the provider."}
+      - {text: "Stable content first, changing content last; measure hit rates", say: "Put stable content first and changing content last, and measure your hit rates."}
+    outro: >
+      Next: deciding what goes into the context at all. Context engineering.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 8
+    title: Context engineering
+    subtitle: What goes in, what stays out.
+    say: >
+      That's lesson seven. See you in the next one.

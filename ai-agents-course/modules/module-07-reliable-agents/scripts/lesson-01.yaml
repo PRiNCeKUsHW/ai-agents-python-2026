@@ -1,0 +1,254 @@
+module_title: Reliable and Efficient Agents
+title: "Why Agents Fail in Production: Errors, Slow Calls and Rate Limits (429)"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 1
+    title: Why agents fail in production
+    subtitle: Errors, slow calls and rate limits, and why they hurt agents more than chatbots.
+    say: >
+      Welcome to Module 7, Reliable and Efficient Agents. In Part Two you built agents from scratch: the loop, tools, and memory.
+      They work on your laptop. But in production, the model API they depend on will be slow, overloaded, or down, sometimes several times a day.
+      This module makes your agents survive that, and spend less money while they do it.
+
+  - type: objectives
+    items:
+      - {text: "Name the ways a model API call fails in real life", say: "By the end of this lesson, you will be able to name the ways a model API call fails in real life."}
+      - {text: "Tell temporary failures from permanent ones", say: "Tell temporary failures, which are worth retrying, from permanent ones, which are not."}
+      - {text: "Explain why multi-step agents fail far more often than single calls", say: "Explain why an agent that makes many calls fails far more often than a single call."}
+      - {text: "Know the tools this module builds to fix it", say: "And know the tools this module builds to fix all of this."}
+
+  - type: callout
+    chapter: The problem
+    kind: analogy
+    title: "A model API is like a busy restaurant kitchen"
+    body: "Most orders come out fine. But sometimes the kitchen is **slow**, sometimes it says **\"too many orders, wait a minute\"**, sometimes it is **closed**, and sometimes **your order itself is wrong**. A good waiter handles each case differently."
+    say: >
+      Think of a model API as a busy restaurant kitchen. Most orders come out fine.
+      But sometimes the kitchen is slow. Sometimes it says, too many orders right now, come back in a minute. Sometimes it is closed.
+      And sometimes the problem is your order itself. A good waiter handles each of these differently, and that is exactly what our code must learn to do.
+
+  - type: table
+    heading: "How a model API call fails"
+    columns: [What happens, What you see, "Temporary?"]
+    widths: [1.6, 1.8, 1]
+    rows:
+      - {cells: ["Too many requests", "HTTP **429**, often with `retry-after`", "yes: wait"], say: "Here are the failures you will actually meet. First, too many requests. The provider answers with status four twenty-nine, often with a retry after header saying how long to wait. That's temporary."}
+      - {cells: ["Provider overloaded or broken", "HTTP **500**, **502**, **503**, **529**", "usually"], say: "Second, the provider is overloaded or broken, and returns a five hundred class error. Usually temporary too."}
+      - {cells: ["No answer in time", "a **timeout**, or a dropped connection", "usually"], say: "Third, no answer in time: a timeout, or a dropped connection. Usually temporary."}
+      - {cells: ["Your request is wrong", "HTTP **400**, **401**, **403**, **404**", "no: fix it"], say: "And fourth, your request itself is wrong: a bad parameter, a missing or invalid API key, or a model name that doesn't exist. Sending the same request again can never fix these.", tone: coral}
+      - {cells: ["The answer is wrong", "bad JSON, missing fields, off-topic", "sometimes"], say: "There's also a quieter failure: the call succeeds, but the answer is unusable, like broken JSON. We'll handle that in lesson six."}
+
+  - type: run
+    chapter: A bad day, simulated
+    heading: "A bad day for a model API, simulated"
+    title: flaky_api.py
+    file: source/lesson-01/flaky_api.py
+    cwd: source/lesson-01
+    cmd: python flaky_api.py
+    say: >
+      Let's see what this looks like. This script calls a fake model API twenty times. It's fake on purpose: seeded, so every run is identical, and it needs no API key.
+    steps:
+      - lines: "4-5"
+        note: "A FAKE API: 6 in 10 calls succeed. Seeded, so the run is repeatable."
+        say: >
+          The fake API picks an outcome at random, from a fixed seed. Six out of ten outcomes are success. The other four are a rate limit, a server error, a timeout, and a bad request.
+          That's a deliberately bad day. Real APIs usually do much better, but bad days happen.
+      - lines: "8-12"
+        note: "Any outcome except 200 raises an exception, like a real SDK."
+        say: >
+          Like a real SDK, every failure raises an exception, and success returns the answer.
+      - lines: "15-22"
+        note: "Call it 20 times and count each outcome."
+        say: >
+          We call it twenty times and count each outcome.
+      - lines: "24-27"
+        out: "1-5"
+        note: "6 of 20 failed. A naive agent would crash on the first one."
+        say: >
+          The result: fourteen successes, three timeouts, two bad requests, and one rate limit. Six failures out of twenty.
+          An agent with no error handling would have crashed on the very first one.
+
+  - type: callout
+    chapter: Why agents suffer most
+    kind: analogy
+    title: "A chain is only as strong as its weakest link"
+    body: "A chatbot makes **one** call per answer. An agent makes **many**: plan, call a tool, read the result, call again. Every call is a link in the chain. If **any** link breaks, the **whole task** fails."
+    say: >
+      Now here's why this matters so much more for agents than for chatbots. A chatbot makes one call per answer. An agent makes many: it plans, calls a tool, reads the result, and calls the model again.
+      Every call is a link in a chain. If any link breaks, the whole task fails.
+
+  - type: run
+    heading: "Small failure rates add up"
+    title: agent_steps.py
+    file: source/lesson-01/agent_steps.py
+    cwd: source/lesson-01
+    cmd: python agent_steps.py
+    steps:
+      - lines: "2-4"
+        note: "Task success = (per-call success) ** steps, if every call must succeed."
+        say: >
+          If every call must succeed, the chance that the whole task succeeds is the per-call success rate, multiplied by itself once per step.
+      - lines: "5"
+        out: "1-4"
+        note: "99% per call, 20 steps: only 81.8% of tasks succeed."
+        say: >
+          Even at ninety nine percent per call, a twenty-step task only succeeds about eighty two percent of the time. Almost one task in five fails.
+      - lines: "5"
+        out: "11-14"
+        note: "90% per call, 20 steps: 12.2%. Almost every task fails."
+        say: >
+          And at ninety percent per call, a twenty-step agent succeeds only twelve percent of the time. Almost every task fails.
+          This is the real reason agents feel unreliable in production. Not bad prompts. Small failure rates, multiplied.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Change `range(1, 21)` in `flaky_api.py` to 100 calls and the seed to `1`. Before you run it: roughly how many calls do you expect to fail? Then run it and compare."
+    say: >
+      Pause the video and try this. In flaky api dot py, make a hundred calls instead of twenty, and change the seed to one. Before you run it, guess how many will fail. Then check your guess.
+    items:
+      - {text: "Guess first, then run it.", say: "Guess first, then run it.", pause: 5}
+
+  - type: compare
+    chapter: Retry or not?
+    heading: "Temporary or permanent: the most important question"
+    left:
+      title: "Temporary: retrying can help"
+      tone: teal
+      label: Retry
+      items:
+        - "429 too many requests (wait first)"
+        - "500, 502, 503, 529 server errors"
+        - "timeouts and dropped connections"
+    right:
+      title: "Permanent: retrying never helps"
+      tone: coral
+      label: Don't retry
+      items:
+        - "400 bad request: fix the request"
+        - "401 / 403: the key is wrong or not allowed"
+        - "404: the model or URL does not exist"
+    steps:
+      - show: left
+        say: >
+          Every error handler in this module starts with one question: is this failure temporary or permanent?
+          Temporary failures, like rate limits, server errors and timeouts, may succeed if you try again later.
+      - show: right
+        say: >
+          Permanent failures never will. A bad request, a wrong API key, or a model that doesn't exist will fail in exactly the same way every time.
+          Retrying them only wastes time, and with a rate limit, it can even make things worse.
+
+  - type: diagram
+    chapter: The plan for this module
+    heading: "The reliability toolkit you will build"
+    nodes:
+      - {id: agent, label: Your agent, sub: wants an answer, x: 150, y: 300, w: 240, tone: amber, shape: pill}
+      - {id: cache, label: Cache, sub: "lesson 7", x: 470, y: 140, w: 220, tone: blue}
+      - {id: route, label: Router, sub: "lesson 6", x: 470, y: 460, w: 220, tone: blue}
+      - {id: retry, label: "Retry + backoff", sub: "lessons 2-3", x: 830, y: 140, w: 280, tone: teal}
+      - {id: breaker, label: Circuit breaker, sub: "lesson 4", x: 830, y: 460, w: 280, tone: teal}
+      - {id: chain, label: Fallback chain, sub: "lesson 5", x: 1200, y: 300, w: 260, tone: violet}
+      - {id: budget, label: "Budget + context", sub: "lessons 8-10", x: 1560, y: 300, w: 250, tone: coral}
+    edges:
+      - {from: agent, to: cache}
+      - {from: agent, to: route}
+      - {from: cache, to: retry}
+      - {from: route, to: breaker}
+      - {from: retry, to: chain}
+      - {from: breaker, to: chain}
+      - {from: chain, to: budget}
+    say: >
+      Here is everything this module builds, piece by piece, and in lessons nine and ten, all together, in one project.
+    steps:
+      - show: [agent, cache, route, "agent->cache", "agent->route"]
+        focus: [cache, route]
+        say: >
+          A cache answers repeated questions for free, and a router sends easy work to a cheap model and hard work to a strong one.
+      - show: [retry, breaker, "cache->retry", "route->breaker"]
+        focus: [retry, breaker]
+        say: >
+          Retries with backoff survive short failures, and a circuit breaker stops you from hammering a provider that is down.
+      - show: [chain, "retry->chain", "breaker->chain"]
+        focus: [chain]
+        say: >
+          A fallback chain moves to another provider, or to a local model, when the first one fails.
+      - show: [budget, "chain->budget"]
+        focus: [budget]
+        caption: "Every piece is small, testable Python with no framework"
+        say: >
+          And budgets plus context engineering keep the cost of every request under control. Every piece is small, plain Python that you can test.
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "Which HTTP errors should an LLM client retry?"
+        a: "**429** (after waiting, respecting `retry-after`), **5xx** server errors, timeouts and connection errors. **Not** 400, 401, 403 or 404: the same request will fail the same way."
+        trap: "Retrying everything, including 401s, which hides a broken API key and burns your rate limit."
+        say_q: "Interview corner. First question: which HTTP errors should an L L M client retry?"
+        say_a: "Four twenty-nine, after waiting, five hundred class errors, timeouts, and connection errors. Not four hundred, four oh one, four oh three, or four oh four. The trap: retrying everything, which hides a broken API key and burns through your rate limit."
+      - q: "Why do agents fail more often than single LLM calls?"
+        a: "An agent task is a **chain** of calls. If each must succeed, task success is roughly `p ** steps`: 99% per call over 20 steps is only about 82%."
+        trap: "Blaming the prompt when the real cause is compounding infrastructure failures."
+        say_q: "Second question: why do agents fail more often than single L L M calls?"
+        say_a: "Because an agent task is a chain of calls. Task success is roughly the per-call success raised to the number of steps. Ninety nine percent over twenty steps is only about eighty two percent. The trap: blaming the prompt, when the real cause is compounding failures."
+      - q: "What does a 429 mean, and what should the client do?"
+        a: "The client sent too many requests or tokens for its rate limit. Wait (use `retry-after` when present), then retry with backoff, and reduce how many calls run at once."
+        trap: "Retrying a 429 immediately, in a loop, which keeps you rate limited."
+        say_q: "Third: what does a four twenty-nine mean, and what should the client do?"
+        say_a: "You sent too many requests or tokens for your rate limit. Wait, using retry after when it's there, then retry with backoff, and reduce how many calls run at once. The trap: retrying immediately in a tight loop, which keeps you rate limited."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Classify: 429, 401, 503, timeout, 404, 529. Retry or not?", say: "First: classify these as retry or don't retry. Four twenty-nine, four oh one, five oh three, a timeout, four oh four, and five twenty-nine."}
+      - {text: "In `agent_steps.py`, how many steps can a 95%-per-call agent take and still succeed 50% of the time?", say: "Second: using agent steps dot py, how many steps can an agent with ninety five percent per-call success take, and still succeed half the time?"}
+      - {text: "Change `flaky_api.py` so it also counts how many calls were *worth* retrying", say: "Third: change flaky api dot py so it also counts how many of the failures were worth retrying."}
+      - {text: "Scenario: your agent works all morning, then fails every request for 10 minutes at lunchtime. List three possible causes.", say: "And a scenario: your agent works all morning, then fails every request for ten minutes around lunchtime. List three possible causes.", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "A call fails with HTTP 401. What should your code do?"
+    options: ["Retry after 1 second", "Retry with exponential backoff", "Stop and report the error: the key is wrong", "Switch to streaming"]
+    answer: 2
+    explain: "401 means the credentials are missing or invalid. The same request will always fail, so retrying only wastes time."
+    say_question: >
+      Quick check. A call fails with four oh one. What should your code do?
+    say_answer: >
+      Stop and report it. Four oh one means the key is missing or invalid, and the same request will fail every time.
+
+  - type: quiz
+    number: 2
+    question: "Each call succeeds 95% of the time. Roughly how often does a 10-step agent task succeed?"
+    options: ["95%", "About 85%", "About 60%", "About 10%"]
+    answer: 2
+    explain: "0.95 ** 10 ≈ 0.60. Ten links, each 95% strong, make a chain that holds only about 60% of the time."
+    say_question: >
+      Second question. Each call succeeds ninety five percent of the time. How often does a ten-step task succeed?
+    say_answer: >
+      About sixty percent. Point nine five to the power of ten is roughly point six.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 1 recap
+    items:
+      - {text: "Calls fail with 429s, 5xx errors, timeouts, bad requests and bad answers", say: "Model calls fail with rate limits, server errors, timeouts, bad requests, and unusable answers."}
+      - {text: "Retry temporary failures, never permanent ones", say: "Retry temporary failures, and never permanent ones."}
+      - {text: "Agents chain many calls, so failure rates compound", say: "Agents chain many calls, so small failure rates multiply into failed tasks."}
+      - {text: "The fix: cache, route, retry, break, fall back, budget", say: "The fix is a toolkit: cache, route, retry, break the circuit, fall back, and budget."}
+    outro: >
+      In the next lesson, we write retries properly: exponential backoff, jitter, and timeouts.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 2
+    title: Retries done right
+    subtitle: Exponential backoff, jitter and timeouts.
+    say: >
+      That's lesson one. See you in the next one.

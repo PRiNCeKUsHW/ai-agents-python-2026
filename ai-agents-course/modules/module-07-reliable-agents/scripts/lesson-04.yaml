@@ -1,0 +1,234 @@
+module_title: Reliable and Efficient Agents
+title: "Circuit Breakers: Stop Calling a Service That Is Down"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 4
+    title: Circuit breakers
+    subtitle: Stop calling a service that is down.
+    say: >
+      Retries are great for a blip that lasts a second. But what if the provider is down for ten minutes?
+      Then every request retries four times, waits, fails anyway, and your users wait for nothing. In this lesson, we add a circuit breaker: a way to stop calling a service that is clearly down.
+
+  - type: objectives
+    items:
+      - {text: "Explain why retries alone fail during a long outage", say: "You will be able to explain why retries alone fail during a long outage."}
+      - {text: "Describe the three breaker states: closed, open, half-open", say: "Describe the three states of a circuit breaker: closed, open, and half-open."}
+      - {text: "Implement a breaker in about 30 lines and test it with a fake clock", say: "Implement one in about thirty lines, and drive it with a fake clock."}
+      - {text: "Choose a threshold and a reset time", say: "And choose a sensible threshold and reset time."}
+
+  - type: callout
+    chapter: The idea
+    kind: analogy
+    title: "The fuse box in your house"
+    body: "When a wire shorts, the **breaker trips** and cuts the power, so nothing keeps burning. You don't flip it back every second: you **wait**, then **try once**. If it trips again, you wait again. If it holds, power is **back to normal**."
+    say: >
+      The name comes from the electrical breaker in your home. When something shorts, the breaker trips and cuts the power, so nothing keeps burning.
+      You don't flip it back every second. You wait a bit, then try once. If it trips again, you wait again. If it holds, the power is back to normal.
+
+  - type: compare
+    heading: "During a 10-minute outage"
+    left:
+      title: "Retries only"
+      tone: coral
+      label: Slow failure
+      items:
+        - "Every request: 4 attempts, about 10 s of waiting"
+        - "Then it fails anyway"
+        - "Thousands of extra calls to a dead service"
+    right:
+      title: "Retries + circuit breaker"
+      tone: teal
+      label: Fast failure
+      items:
+        - "After a few failures, the breaker opens"
+        - "Requests skip the dead service instantly"
+        - "And go straight to a fallback (lesson 5)"
+    steps:
+      - show: left
+        say: >
+          With retries only, every single request during the outage makes four attempts, waits about ten seconds, and then fails anyway. That's thousands of pointless calls, and very slow failures.
+      - show: right
+        say: >
+          With a circuit breaker, after a few failures the breaker opens. From then on, requests skip the dead service instantly, and go straight to a fallback, which is the next lesson.
+          Failing fast is a feature.
+
+  - type: diagram
+    chapter: Three states
+    heading: "The three states of a circuit breaker"
+    nodes:
+      - {id: closed, label: CLOSED, sub: "calls go through · count failures", x: 300, y: 300, w: 380, h: 150, tone: teal}
+      - {id: open, label: OPEN, sub: "calls are skipped instantly", x: 1000, y: 120, w: 380, h: 150, tone: coral}
+      - {id: half, label: HALF-OPEN, sub: "after the reset time: one trial call", x: 1000, y: 500, w: 420, h: 150, tone: amber}
+    edges:
+      - {from: closed, to: open, label: "N failures in a row"}
+      - {from: open, to: half, label: "reset time passed"}
+      - {from: half, to: closed, label: "trial succeeds", bend: 0.2}
+      - {from: half, to: open, label: "trial fails", dashed: true, bend: 0.35}
+    say: >
+      A circuit breaker has three states.
+    steps:
+      - show: [closed]
+        focus: [closed]
+        say: >
+          Closed is normal. Calls go through, and the breaker counts failures in a row. A success resets the count.
+      - show: [open, "closed->open"]
+        focus: [open]
+        flow: ["closed->open"]
+        say: >
+          After a threshold of failures, say three in a row, the breaker opens. Now calls are skipped instantly, without touching the service.
+      - show: [half, "open->half"]
+        focus: [half]
+        flow: ["open->half"]
+        say: >
+          After a reset time, say thirty seconds, it becomes half-open, and lets exactly one trial call through.
+      - show: ["half->closed", "half->open"]
+        focus: [half, closed, open]
+        flow: ["half->closed"]
+        say: >
+          If the trial succeeds, the service is back, and the breaker closes. If it fails, the breaker opens again for another reset period.
+
+  - type: run
+    chapter: Build one
+    heading: "A circuit breaker in 30 lines"
+    title: breaker_demo.py
+    file: source/lesson-04/breaker_demo.py
+    cwd: source/lesson-04
+    cmd: python breaker_demo.py
+    say: >
+      Here's a complete breaker. Instead of the real clock, every method takes the current time as a number. That makes it easy to test: we can jump through minutes of time instantly.
+    steps:
+      - lines: "3-6"
+        note: "Threshold, reset time, a failure count, and when it opened."
+        say: >
+          It stores the threshold, the reset time, the number of failures in a row, and the time it opened. None means it's closed.
+      - lines: "8-11"
+        note: "State is computed from the time: open turns half-open by itself."
+        say: >
+          The state isn't stored, it's computed. Never opened means closed. Opened long enough ago means half-open. Otherwise, open.
+      - lines: "13-14"
+        note: "Only OPEN blocks calls."
+        say: >
+          Allow is a single line: every state except open lets a call through.
+      - lines: "16-22"
+        note: "Success: reset. Failure: open if the trial failed or the threshold is reached."
+        say: >
+          Record a success, and everything resets. Record a failure, and the count goes up. The breaker opens if this was the half-open trial, or if the count reached the threshold.
+      - lines: "25-34"
+        out: "1-3"
+        note: "A fake service, down until t=60 s. 3 failures: OPEN."
+        say: >
+          Now a simulation. The fake service is down until sixty seconds. At zero, five and ten seconds, calls fail, and on the third failure the breaker opens.
+      - lines: "28-29"
+        out: "4-5"
+        note: "While OPEN: no call is made at all."
+        say: >
+          At fifteen and twenty five seconds, the breaker is open, so no call is made at all. That's the time and load we save.
+      - lines: "31-34"
+        out: "6-9"
+        note: "Half-open trial fails at 40 s; succeeds at 75 s: CLOSED."
+        say: >
+          At forty seconds, the reset time has passed, so one trial call goes through. The service is still down, so it opens again.
+          At forty five, skipped. At seventy five, another trial, and the service is back, so the breaker closes, and normal calls continue.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Set `threshold=2` and `reset_after=20`. Without running it, write down the line for every `t`. Then run it and compare."
+    say: >
+      Pause and try. Set the threshold to two and the reset time to twenty. Write down what each line will say before running it.
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: table
+    chapter: Choosing the numbers
+    heading: "Choosing the numbers"
+    columns: [Setting, Typical, Too low / too high]
+    widths: [1.2, 1.2, 2.6]
+    rows:
+      - {cells: ["Failure threshold", "3 to 5 in a row", "1: one blip opens it · 50: slow to react"], say: "How do you pick the numbers? A failure threshold of three to five in a row. One would open on a single blip. Fifty would react far too slowly."}
+      - {cells: ["Reset time", "15 to 60 s", "too short: hammers a dead service"], say: "A reset time of fifteen to sixty seconds. Too short, and you're back to hammering a dead service."}
+      - {cells: ["What counts as failure", "5xx, timeouts, connection errors", "not 400s: those are your bugs"], say: "And be careful what counts as a failure. Server errors and timeouts, yes. Four hundreds, no. Those are bugs in your request, not signs the provider is down.", tone: coral}
+      - {cells: ["One breaker per", "provider (or per model)", "one global breaker blocks everything"], say: "Finally, keep one breaker per provider, or per model. A single global breaker would block everything, including the healthy fallback.", tone: teal}
+
+  - type: callout
+    kind: info
+    title: "Retries and breakers work together"
+    body: "Retries handle **short** blips inside one request. The breaker remembers failures **across** requests and stops calling a service that is **really** down. In lesson 9 each provider gets a breaker, and each call inside it gets retries."
+    say: >
+      Retries and breakers aren't competitors. Retries handle short blips inside one request. The breaker remembers failures across many requests, and stops calling a service that's really down.
+      In the project, every provider gets its own breaker, and every call inside it gets retries.
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "Explain the circuit breaker pattern."
+        a: "Wrap calls to a dependency. **Closed**: pass calls, count failures. After N consecutive failures, **open**: fail fast without calling. After a reset time, **half-open**: allow one trial; success closes it, failure re-opens it."
+        trap: "Forgetting half-open, so the breaker never recovers, or recovers by sending full traffic at once."
+        say_q: "Interview corner. First: explain the circuit breaker pattern."
+        say_a: "Wrap calls to a dependency. Closed passes calls and counts failures. After N failures in a row, it opens and fails fast without calling. After a reset time it goes half-open and allows one trial. Success closes it, failure opens it again. The trap: forgetting half-open, so it never recovers, or recovers by sending all traffic at once."
+      - q: "Why is a 400 not counted as a breaker failure?"
+        a: "A 400 means **our** request is wrong; the service is healthy. Counting it would open the breaker for a healthy provider because of one bad request."
+        trap: "Treating every exception as a sign of an outage."
+        say_q: "Second: why isn't a four hundred counted as a breaker failure?"
+        say_a: "Because four hundred means our request is wrong, and the service is healthy. Counting it would open the breaker on a healthy provider because of one bad request. The trap: treating every exception as an outage."
+      - q: "How do you test a circuit breaker without waiting 30 seconds?"
+        a: "Inject the clock: pass `now` in, or give the breaker a clock object you control in tests (a **fake clock**). Then you can jump time forward instantly."
+        trap: "Calling `time.sleep(30)` in tests."
+        say_q: "Third: how do you test a circuit breaker without waiting thirty seconds?"
+        say_a: "Inject the clock. Pass the current time in, or give the breaker a clock object that tests control. Then you can jump time forward instantly. The trap: sleeping thirty seconds in a test."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time.
+    items:
+      - {text: "Add a counter of skipped calls and print it at the end", say: "First: count how many calls the breaker skipped, and print it at the end."}
+      - {text: "Make `record` ignore failures with status 400-499 except 429", say: "Second: make record ignore failures with a four hundred status, except four twenty-nine."}
+      - {text: "Make the reset time double each time a half-open trial fails (with a cap)", say: "Third: double the reset time every time a half-open trial fails, with a cap."}
+      - {text: "Scenario: one provider is slow (8 s per answer) but never fails. Will the breaker help? What would?", say: "And a scenario: a provider is slow, eight seconds per answer, but never fails. Will the breaker help? What would?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "The breaker is OPEN. A new request arrives. What happens?"
+    options: ["It waits until the breaker closes", "It calls the service anyway", "It fails fast (or goes to a fallback) without calling", "The breaker resets"]
+    answer: 2
+    explain: "Open means: don't touch the service. Fail fast, or use a fallback provider."
+    say_question: >
+      Quick check. The breaker is open, and a new request arrives. What happens?
+    say_answer: >
+      It fails fast, or goes to a fallback, without calling the service.
+
+  - type: quiz
+    number: 2
+    question: "In HALF-OPEN, the trial call fails. What is the new state?"
+    options: ["CLOSED", "OPEN", "HALF-OPEN", "It depends on the threshold"]
+    answer: 1
+    explain: "A failed trial means the service is still down, so the breaker opens again for another reset period."
+    say_question: >
+      Second question. In half-open, the trial call fails. What's the new state?
+    say_answer: >
+      Open, for another reset period.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 4 recap
+    items:
+      - {text: "Retries alone make long outages slow and noisy", say: "Retries alone make long outages slow and noisy."}
+      - {text: "Closed → open after N failures → half-open after a reset time", say: "A breaker goes from closed, to open after N failures, to half-open after a reset time."}
+      - {text: "One trial call decides: close again, or open again", say: "One trial call decides whether it closes or opens again."}
+      - {text: "Inject the clock, so it is easy to test", say: "And inject the clock, so the breaker is easy to test."}
+    outro: >
+      An open breaker needs somewhere else to send requests. Next lesson: fallbacks across providers.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 5
+    title: Fallbacks and other providers
+    subtitle: OpenAI, Gemini, Anthropic and a local model with Ollama, behind one interface.
+    say: >
+      That's lesson four. See you in the next one.

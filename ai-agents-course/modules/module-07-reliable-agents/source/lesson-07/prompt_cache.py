@@ -2,7 +2,8 @@
 import anthropic
 
 client = anthropic.Anthropic()
-LONG_RULES = open("support_handbook.md", encoding="utf-8").read()  # thousands of tokens, never changes
+# thousands of tokens that are the same in every request
+LONG_RULES = open("support_handbook.md", encoding="utf-8").read()
 
 response = client.messages.create(
     model="claude-haiku-5-5",
