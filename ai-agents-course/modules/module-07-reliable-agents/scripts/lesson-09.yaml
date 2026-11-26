@@ -1,0 +1,304 @@
+module_title: Reliable and Efficient Agents
+title: "Project, Part 1: Resilient API Agent, Retry, Breaker and Fallback Chain (setup with uv)"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 9 · Project
+    title: "Build the Resilient API Agent, part 1"
+    subtitle: Setup with uv, one error set, retries, a breaker per provider, and a fallback chain.
+    loop: [Route, Retry, Break, Fall back]
+    say: >
+      Time to build. Over the next two lessons, you'll put every piece of this module into one project: the Resilient API Agent, a client that keeps answering when providers fail, and keeps costs under control.
+      In this lesson: project setup with uv, the errors, the providers, retries, the circuit breaker, and the fallback chain.
+
+  - type: bullets
+    chapter: What we are building
+    heading: "The brief"
+    say: >
+      Here's what the client must do.
+    items:
+      - {text: "Survive 429s, 5xx errors and timeouts with retries", say: "Survive rate limits, server errors and timeouts, with retries."}
+      - {text: "Stop calling a dead provider (a breaker per provider)", say: "Stop calling a provider that is down, with a circuit breaker for each one."}
+      - {text: "Fall back through a chain of providers, ending with a local model", say: "Fall back through a chain of providers, ending with a local model."}
+      - {text: "Route easy work to a small model; escalate when a check fails", say: "Route easy work to a small model, and escalate when a check fails."}
+      - {text: "Cache repeated answers; refuse calls that would break the budget", say: "Cache repeated answers, and refuse any call that could break the budget."}
+      - {text: "Trace every attempt; test everything offline", tone: teal, say: "And trace every attempt, with tests that run offline in a fraction of a second."}
+
+  - type: diagram
+    chapter: Architecture
+    heading: "Architecture: one small module per idea"
+    nodes:
+      - {id: cli, label: cli.py, sub: demo scenarios, x: 860, y: 60, w: 320, h: 100, tone: amber, mono: true}
+      - {id: agent, label: agent.py, sub: ResilientClient.ask(), x: 860, y: 250, w: 380, h: 110, tone: teal, mono: true}
+      - {id: router, label: router.py, sub: route + check, x: 170, y: 460, w: 250, h: 100, tone: blue, mono: true}
+      - {id: cache, label: cache.py, sub: response cache, x: 450, y: 460, w: 250, h: 100, tone: blue, mono: true}
+      - {id: retry, label: retry.py, sub: backoff + jitter, x: 730, y: 460, w: 250, h: 100, tone: teal, mono: true}
+      - {id: breaker, label: breaker.py, sub: per provider, x: 1010, y: 460, w: 250, h: 100, tone: teal, mono: true}
+      - {id: prov, label: providers.py, sub: ModelClient + fakes, x: 1290, y: 460, w: 270, h: 100, tone: violet, mono: true}
+      - {id: trace, label: tracing.py, sub: one line per event, x: 1580, y: 250, w: 260, h: 100, tone: amber, mono: true}
+      - {id: errors, label: "errors.py · models.py · clock.py · context.py", sub: shared building blocks, x: 860, y: 640, w: 760, h: 90, tone: coral, mono: true}
+    edges:
+      - {from: cli, to: agent}
+      - {from: agent, to: router}
+      - {from: agent, to: cache}
+      - {from: agent, to: retry}
+      - {from: agent, to: breaker}
+      - {from: agent, to: prov}
+      - {from: agent, to: trace}
+    say: >
+      The project is a package called resilient agent, with one small module per idea from this module.
+    steps:
+      - show: [cli, agent, "cli->agent"]
+        focus: [agent]
+        say: >
+          At the centre, agent dot py holds the ResilientClient, with one main method: ask. The command line uses it to replay failure scenarios.
+      - show: [router, cache, retry, breaker, prov, "agent->router", "agent->cache", "agent->retry", "agent->breaker", "agent->prov"]
+        focus: [retry, breaker, prov]
+        say: >
+          Around it, one module per idea: the router, the cache, retries, the breaker, and the providers.
+      - show: [trace, errors, "agent->trace"]
+        focus: [trace, errors]
+        caption: "No framework: about 400 lines of plain Python, 51 tests"
+        say: >
+          Tracing writes one line per event. And a few shared building blocks: the errors, the data models, a clock you can control, and the context helpers from lesson eight. No framework. About four hundred lines of plain Python.
+
+  - type: callout
+    chapter: Setup with uv
+    kind: analogy
+    title: "uv: pip, venv and more, in one fast tool"
+    body: "In Module 0 you used `python -m venv` and `pip`. **uv** does the same jobs (create the environment, install packages, run commands) in one tool, much faster, and records **exact** versions in a lock file automatically."
+    say: >
+      First, setup. In Module zero you created virtual environments with python dash m venv, and installed packages with pip. From this module on, we use uv.
+      uv does the same jobs, create the environment, install packages, and run commands, in one tool. It's much faster, and it records exact versions in a lock file automatically.
+
+  - type: terminal
+    heading: "Starting a new project with uv"
+    title: terminal — projects
+    cwd: tmp:uv
+    alias: ~/projects
+    steps:
+      - cmd: uv --version
+        say: >
+          Install uv once, following the official instructions for your system. Then check the version.
+      - cmd: uv init my-agent
+        say: >
+          uv init creates a new project folder with a pyproject dot toml file, which replaces requirements dot txt, plus a starter script and a git repository.
+      - cmd: cd my-agent && uv add httpx==0.28.1
+        run: cd my-agent && uv add httpx==0.28.1 2>&1 | grep -v "^Resolved\|^Prepared\|^Installed\|^Using\|^Creating"
+        say: >
+          uv add installs a package and records it in pyproject dot toml and in the lock file, in one step. It even created the virtual environment for us. No activate needed.
+      - cmd: cd my-agent && uv run python -c "import httpx; print(httpx.__version__)"
+        say: >
+          And uv run runs a command inside the project's environment. That's the whole workflow: init, add, run.
+
+  - type: code
+    heading: "The project's pyproject.toml"
+    title: pyproject.toml
+    lang: toml
+    file: project/resilient-agent/pyproject.toml
+    steps:
+      - lines: "1-6"
+        note: "No runtime dependencies at all: the package is plain Python."
+        say: >
+          Here's our project's pyproject file. Notice: no runtime dependencies at all. The resilient client is plain Python. Real provider SDKs plug in through the adapters from lesson five.
+      - lines: "8-9"
+        note: "Dev tools in a dependency group: pytest and mypy, pinned."
+        say: >
+          The development tools, pytest and mypy, are in a dependency group, with pinned versions.
+      - lines: "11-13"
+        note: "pytest settings live here too."
+        say: >
+          And pytest's settings live in the same file.
+
+  - type: terminal
+    heading: "uv sync: the whole environment in one command"
+    title: terminal — resilient-agent
+    cwd: tmp:proj
+    alias: ~/projects
+    steps:
+      - cmd: uv sync
+        run: cp -r "$MODULE_DIR/project/resilient-agent" . && rm -rf resilient-agent/.venv && cd resilient-agent && uv sync 2>&1 | grep -v "^ + "
+        say: >
+          On a fresh clone, uv sync creates the environment and installs exactly the versions in the lock file. Eleven packages in a few milliseconds, thanks to uv's cache.
+      - cmd: uv run pytest -q
+        run: cd resilient-agent && uv run pytest -q
+        say: >
+          And uv run pytest runs the whole test suite: fifty one tests, all passing, in about a tenth of a second. Fast tests, because nothing touches a network or waits for real time.
+
+  - type: code
+    chapter: The building blocks
+    heading: "errors.py: one set of errors for every provider"
+    title: resilient_agent/errors.py
+    file: project/resilient-agent/resilient_agent/errors.py
+    lines: "1-30"
+    steps:
+      - lines: "8-15"
+        note: "`retryable` is a class attribute: False by default."
+        say: >
+          Every failure is a ProviderError, which remembers the provider's name. A class attribute, retryable, says whether trying again can help. False by default.
+      - lines: "18-25"
+        note: "RateLimited: retryable, and carries the provider's retry-after."
+        say: >
+          RateLimited is retryable, and carries the retry after value the provider sent, if any.
+      - lines: "28-29"
+        note: "Timeout and ServerError are retryable; BadRequest is not."
+        say: >
+          Timeout and ServerError are retryable too. BadRequest, further down, is not. The rest of the code just checks err dot retryable, and never needs to know which provider failed.
+
+  - type: code
+    heading: "providers.py: the interface, the mapping, and a scripted fake"
+    title: resilient_agent/providers.py
+    file: project/resilient-agent/resilient_agent/providers.py
+    lines: "14-56"
+    steps:
+      - lines: "14-18"
+        note: "The ModelClient Protocol from lesson 5, now async and typed."
+        say: >
+          The ModelClient protocol from lesson five, now async, taking a request and returning a reply.
+      - lines: "21-27"
+        note: "Any provider's HTTP status → one of OUR errors."
+        say: >
+          error from status maps any provider's HTTP status to one of our errors. Real adapters call this with the status they get from their SDK.
+      - lines: "35-45"
+        note: "A FAKE provider: a script of outcomes, one per call. Not a model."
+        say: >
+          And the fake provider. It's not a model: it has a script of outcomes, one per call, like four twenty-nine, five oh three, or timeout. After the script runs out, it answers normally. That makes every outage in the demos and tests exactly repeatable.
+      - lines: "47-56"
+        note: "Each call takes the next outcome; errors are raised like a real adapter would."
+        say: >
+          Each call takes the next outcome, waits on the clock, and raises the matching error, exactly as a real adapter would after mapping its SDK's exception.
+
+  - type: code
+    heading: "clock.py: time you can control"
+    title: resilient_agent/clock.py
+    file: project/resilient-agent/resilient_agent/clock.py
+    steps:
+      - lines: "7-12"
+        note: "The real clock: monotonic time and asyncio.sleep."
+        say: >
+          One small trick makes the whole project testable: a clock object. The real clock uses monotonic time, and a real asyncio sleep.
+      - lines: "15-24"
+        note: "FakeClock: sleep just moves the time forward. A 30 s backoff takes 0 s."
+        say: >
+          The fake clock just moves its time forward when you sleep. A thirty-second backoff takes no time at all, and every run prints the same numbers. This is the injected clock idea from lesson four, used everywhere.
+
+  - type: code
+    chapter: Retries
+    heading: "retry.py: lesson 2 and 3, as one function"
+    title: resilient_agent/retry.py
+    file: project/resilient-agent/resilient_agent/retry.py
+    lines: "13-44"
+    steps:
+      - lines: "13-18"
+        note: "Four attempts, base 0.5 s, cap 8 s; give up on a Retry-After over 30 s."
+        say: >
+          The retry policy: four attempts, a base of half a second, a cap of eight seconds, and the longest retry after we're willing to wait, thirty seconds.
+      - lines: "21-23"
+        note: "Full jitter."
+        say: >
+          Backoff with full jitter, exactly as in lesson two.
+      - lines: "29-35"
+        note: "Not retryable, or the last attempt: re-raise."
+        say: >
+          call with retry tries the call. If the error isn't retryable, or this was the last attempt, it re-raises.
+      - lines: "36-40"
+        note: "Retry-After wins over our formula; too long: give up (and fall back)."
+        say: >
+          For a rate limit with retry after, the provider's wait wins. If it's longer than thirty seconds, we give up on this provider, so the chain can fall back instead of making the user wait.
+      - lines: "41-43"
+        note: "Report the retry (for tracing), then sleep on the injected clock."
+        say: >
+          Then it reports the retry, for tracing, and sleeps on the injected clock.
+
+  - type: code
+    chapter: The breaker and the chain
+    heading: "breaker.py: lesson 4, on an injected clock"
+    title: resilient_agent/breaker.py
+    file: project/resilient-agent/resilient_agent/breaker.py
+    lines: "6-34"
+    steps:
+      - lines: "14-20"
+        note: "State is computed from the clock: closed, open, or half-open."
+        say: >
+          The breaker is the one from lesson four, now reading time from the clock object. The state is computed: closed, open, or half-open.
+      - lines: "22-26"
+        note: "Open: raise CircuitOpen immediately, without calling the provider."
+        say: >
+          before call raises CircuitOpen right away when the breaker is open, saying how many seconds are left.
+      - lines: "28-34"
+        note: "Success resets; a failed trial or N failures (re)open it."
+        say: >
+          And record success and record failure work exactly as before.
+
+  - type: code
+    heading: "agent.py: the fallback chain"
+    title: resilient_agent/agent.py
+    file: project/resilient-agent/resilient_agent/agent.py
+    lines: "63-98"
+    say: >
+      Now the heart of part one: the fallback chain, in the client's call tier method.
+    steps:
+      - lines: "63-72"
+        note: "For each provider in the tier: an open breaker means skip it."
+        say: >
+          For each provider in the tier, we ask its breaker first. If it's open, we record a skip, and move on without calling.
+      - lines: "73-79"
+        note: "Reserve budget, then call with retries; every retry is traced."
+        say: >
+          Then we reserve budget, which is the next lesson, and make the call with retries. Every retry becomes a trace event.
+      - lines: "80-85"
+        note: "Out of retries: tell the breaker, trace a fallback, try the next provider."
+        say: >
+          If the provider still fails after its retries, we tell the breaker, record a fallback event, and try the next provider in the chain.
+      - lines: "86-92"
+        note: "Success: reset the breaker, add the cost, trace it. All failed: raise."
+        say: >
+          On success, we reset the breaker, add the cost, and trace it. And if every provider failed, we raise AllProvidersFailed, with every error inside.
+      - lines: "94-98"
+        note: "Every call gets a timeout; asyncio's TimeoutError becomes OUR Timeout."
+        say: >
+          And one call means: a timeout around the provider, with asyncio's timeout error turned into our own Timeout, which is retryable.
+
+  - type: terminal
+    chapter: Demo
+    heading: "Demo: a rate limit, then a long outage"
+    title: terminal — resilient-agent
+    cwd: project/resilient-agent
+    steps:
+      - cmd: python -m resilient_agent demo rate-limit
+        say: >
+          Let's run it. The rate limit scenario: the primary provider sends two four twenty-nines, the second with retry after two seconds.
+          The client retries with a short jittered wait, then waits the full two seconds the provider asked for, and gets the answer. Simulated time: under three seconds.
+      - cmd: python -m resilient_agent demo outage
+        keep: "1-6,15-26"
+        say: >
+          Now an outage. The primary returns five oh three on every call. The first request retries three times, falls back, and the backup answers.
+          By the third request, the breaker has seen three failures, and opens. So the fourth request skips the primary instantly, with zero waiting, and goes straight to the backup.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Run `python -m resilient_agent demo outage --seed 1`. Which numbers change, and which stay the same? Why?"
+    say: >
+      Pause and try. Run the outage demo with a different seed. Which numbers change, and which stay the same? Why?
+    items:
+      - {text: "Predict, then run it.", say: "Predict, then run it.", pause: 5}
+
+  - type: recap
+    chapter: Recap
+    heading: Part 1 recap
+    items:
+      - {text: "uv: `init`, `add`, `sync`, `run`, with a lock file", say: "uv gives us init, add, sync, and run, with a lock file."}
+      - {text: "One error set; `retryable` decides what to retry", say: "One error set, where retryable decides what to retry."}
+      - {text: "A scripted fake provider + a fake clock = repeatable outages", say: "A scripted fake provider and a fake clock make every outage repeatable."}
+      - {text: "Each provider: breaker → retries → next provider", say: "And for each provider: check the breaker, call with retries, then fall back to the next."}
+    outro: >
+      In part two: routing and escalation, the cache, the budget, tracing, the tests, and the module wrap-up.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 7 · Lesson 10
+    title: "Project, Part 2"
+    subtitle: Budgets, logging, tracing, tests and wrap-up.
+    say: >
+      That's part one. See you in part two.

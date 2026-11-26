@@ -31,11 +31,16 @@ SCENARIOS: dict[str, tuple[dict[str, list[str]], list[Request], float]] = {
 def build_client(scripts: dict[str, list[str]], budget: float, seed: int,
                  fmt: str = "text") -> ResilientClient:
     clock = FakeClock()
+
     def fake(name: str, model: str) -> FakeProvider:
         return FakeProvider(name, model, scripts.get(name), clock)
-    tiers: dict[str, list[ModelClient]] = {"small": [fake("primary", "small"), fake("backup", "small"), fake("local", "local")],
-             "large": [fake("primary-large", "large"), fake("backup-large", "large")]}
-    return ResilientClient(tiers, clock, Tracer(clock, sys.stdout, fmt), budget_usd=budget, seed=seed)
+
+    tiers: dict[str, list[ModelClient]] = {
+        "small": [fake("primary", "small"), fake("backup", "small"), fake("local", "local")],
+        "large": [fake("primary-large", "large"), fake("backup-large", "large")],
+    }
+    tracer = Tracer(clock, sys.stdout, fmt)
+    return ResilientClient(tiers, clock, tracer, budget_usd=budget, seed=seed)
 
 
 async def run(name: str, seed: int, fmt: str = "text") -> int:

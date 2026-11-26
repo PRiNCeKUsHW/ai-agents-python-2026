@@ -1,0 +1,329 @@
+module_title: Reliable and Efficient Agents
+title: "Project, Part 2: Budgets, Logging, Tracing, Tests and Wrap-up"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 7 · Lesson 10 · Project
+    title: "Build the Resilient API Agent, part 2"
+    subtitle: Routing, caching, budgets, tracing, tests, and the module wrap-up.
+    loop: [Route, Cache, Budget, Trace]
+    say: >
+      Welcome back. The client already survives rate limits and outages. Now we make it efficient and observable: routing with escalation, a response cache, a hard budget, and a trace of every step.
+      Then we test it, troubleshoot it, and wrap up the module with a quiz and a challenge.
+
+  - type: code
+    chapter: The ask() method
+    heading: "agent.py: ask(), the whole flow in 18 lines"
+    title: resilient_agent/agent.py
+    file: project/resilient-agent/resilient_agent/agent.py
+    lines: "35-52"
+    say: >
+      Here's ask, the method your agent calls. It's the whole flow of this module, in eighteen lines.
+    steps:
+      - lines: "36-38"
+        note: "Start a trace, and route: small or large tier."
+        say: >
+          It starts a trace with a fresh id, and routes the request to the small or the large tier.
+      - lines: "39-43"
+        note: "Same request, same tier, still fresh? Answer from the cache, for free."
+        say: >
+          Then the cache. Same request, same tier, and still fresh? Answer from the cache, for free.
+      - lines: "44-47"
+        note: "Call the tier's fallback chain; escalate to large if the check fails."
+        say: >
+          Otherwise, call the tier's fallback chain from part one. If the small model's answer fails the check, escalate to the large tier.
+      - lines: "48-52"
+        note: "Still invalid: give up loudly. Valid: cache it and return it."
+        say: >
+          If even that fails the check, we give up with a clear error, rather than return junk. Otherwise we cache the answer and return it.
+
+  - type: code
+    chapter: Routing and caching
+    heading: "router.py: lesson 6, as two functions"
+    title: resilient_agent/router.py
+    file: project/resilient-agent/resilient_agent/router.py
+    lines: "7-26"
+    steps:
+      - lines: "10-15"
+        note: "A cheap rule: long prompts or 'hard' words go to the large tier."
+        say: >
+          The router from lesson six: a cheap rule, long prompts or hard words go to the large tier.
+      - lines: "18-26"
+        note: "The check: for JSON requests, valid JSON with every required key."
+        say: >
+          And the check: plain answers must not be empty, and JSON requests must parse, and have every required key.
+
+  - type: code
+    heading: "cache.py: lesson 7, with a stable key"
+    title: resilient_agent/cache.py
+    file: project/resilient-agent/resilient_agent/cache.py
+    lines: "10-34"
+    steps:
+      - lines: "10-13"
+        note: "Key: the model tier + every field of the request, JSON with sorted keys, hashed."
+        say: >
+          The cache key is the tier plus every field of the request, as JSON with sorted keys, so the same request always gives the same key, then hashed.
+      - lines: "22-29"
+        note: "Expired or missing: a miss. Fresh: a hit, marked as cached."
+        say: >
+          get counts hits and misses, removes expired entries, and marks cached replies, so callers and traces can tell.
+      - lines: "31-34"
+        note: "Full? Drop the oldest entry."
+        say: >
+          And when it's full, put drops the oldest entry.
+
+  - type: code
+    chapter: The budget
+    heading: "agent.py: reserve the worst case before every call"
+    title: resilient_agent/agent.py
+    file: project/resilient-agent/resilient_agent/agent.py
+    lines: "54-61"
+    say: >
+      Now the budget, from lesson eight. Before every single call, we reserve the worst case.
+    steps:
+      - lines: "56-57"
+        note: "Worst case = input tokens + max_tokens of output, at this model's price."
+        say: >
+          The worst case is the input tokens plus the maximum output tokens we allow, at this model's price.
+      - lines: "58-61"
+        note: "If it could go over budget: trace it and refuse, BEFORE paying."
+        say: >
+          If spending that could push us over the budget, we trace a budget stop and refuse, before paying anything. The error says how much was spent, and what the next call could cost.
+
+  - type: code
+    heading: "models.py: example prices"
+    title: resilient_agent/models.py
+    file: project/resilient-agent/resilient_agent/models.py
+    lines: "24-35"
+    steps:
+      - lines: "24-31"
+        note: "Example USD per million tokens, input and output (fictional models)."
+        say: >
+          Prices are per million tokens, separately for input and output, for fictional small, large, and local models. These are examples, not any provider's real price list. Put your provider's current prices here.
+      - lines: "33-35"
+        note: "Cost = input × input price + output × output price."
+        say: >
+          And the cost of a call is input tokens times the input price, plus output tokens times the output price.
+
+  - type: code
+    chapter: Tracing
+    heading: "tracing.py: one line per event"
+    title: resilient_agent/tracing.py
+    file: project/resilient-agent/resilient_agent/tracing.py
+    lines: "19-34"
+    say: >
+      When something goes wrong in production, the first question is always: what happened to this request? Tracing answers it.
+    steps:
+      - lines: "19-22"
+        note: "Every event: the trace id, the time since the request began, the event, details."
+        say: >
+          Every event records the request's trace id, the time since the request began, the event name, and its details.
+      - lines: "23-24"
+        note: "JSON lines: easy to search and to send to a log system."
+        say: >
+          In production, write it as JSON, one object per line, which is easy to search and to send to any log system.
+      - lines: "25-27"
+        note: "Compact text, for reading in a terminal."
+        say: >
+          For a terminal, a compact text format is easier to read. That's what the demos use.
+
+  - type: terminal
+    chapter: Demo
+    heading: "Demo: cache, escalation and the budget"
+    title: terminal — resilient-agent
+    cwd: project/resilient-agent
+    steps:
+      - cmd: python -m resilient_agent demo normal
+        say: >
+          The normal scenario: the same question twice. The first is answered by the primary provider, for a tiny cost. The second is a cache hit, at zero cost.
+      - cmd: python -m resilient_agent demo escalate
+        say: >
+          Escalation: a JSON task goes to the small tier, but the fake primary returns broken JSON. The check fails, the request escalates to the large tier, and we get valid JSON with both keys.
+      - cmd: python -m resilient_agent demo budget
+        exit: 1
+        say: >
+          And the budget: five cents for the run. The first question costs a tiny fraction of a cent. The second asks the large model for up to four thousand output tokens, about six cents in the worst case.
+          So the client refuses before paying, and the command exits with status one.
+
+  - type: terminal
+    heading: "The same trace as JSON lines"
+    font: 21
+    title: terminal — resilient-agent
+    cwd: project/resilient-agent
+    steps:
+      - cmd: python -m resilient_agent demo rate-limit --json
+        say: >
+          And with dash dash json, the same trace comes out as JSON lines, ready for a log system. Every line carries the trace id, so you can pull out one request's whole story with a single search.
+
+  - type: code
+    chapter: Testing
+    heading: "Testing failures, without waiting and without a network"
+    title: tests/test_retry.py
+    file: project/resilient-agent/tests/test_retry.py
+    lines: "11-57"
+    say: >
+      Reliability code must be tested, because the failures it handles are rare in normal use. Thanks to the fakes, every failure is easy to produce.
+    steps:
+      - lines: "11-19"
+        note: "A call that raises the given errors in order, then succeeds; it counts calls."
+        say: >
+          failing builds a call that raises the errors we give it, in order, then succeeds. It also counts the calls.
+      - lines: "22-24"
+        note: "A fake clock: no real waiting, ever."
+        say: >
+          run uses a fake clock, so the tests never really wait.
+      - lines: "33-37"
+        note: "A 400 is tried exactly once."
+        say: >
+          This test proves a bad request is tried exactly once.
+      - lines: "47-57"
+        note: "Retry-After is respected, and a too-long one is not waited for."
+        say: >
+          And these two prove that retry after is respected, and that a two-minute retry after is not waited for, so the chain can fall back instead.
+
+  - type: code
+    heading: "Testing the whole client"
+    title: tests/test_agent.py
+    file: project/resilient-agent/tests/test_agent.py
+    lines: "15-40"
+    steps:
+      - lines: "15-21"
+        note: "A client with scripted fakes and a fake clock; the trace goes to a string."
+        say: >
+          For the whole client, make builds one with scripted fake providers and a fake clock, and sends the trace to a string, so tests can read it.
+      - lines: "28-33"
+        note: "Happy path + cache; every log line is JSON with a trace id."
+        say: >
+          This test checks the happy path, the cache hit, and that every log line is valid JSON with a trace id.
+      - lines: "36-40"
+        note: "Four 503s: three retries, then a fallback to provider b."
+        say: >
+          And this one scripts four five oh threes on the first provider, and checks three retries, a fallback, and an answer from the second provider.
+
+  - type: terminal
+    title: terminal — resilient-agent
+    cwd: project/resilient-agent
+    steps:
+      - cmd: python -m pytest -q
+        say: >
+          The whole suite: fifty one tests, in a fraction of a second. Outages, rate limits, breakers, escalations and budgets, all tested without a network and without waiting.
+      - cmd: mypy --strict resilient_agent
+        say: >
+          And mypy in strict mode finds no issues in the fourteen source files.
+
+  - type: cards
+    chapter: Troubleshooting
+    heading: "Common problems, and fixes"
+    cards:
+      - {tag: "retries", title: "Everything takes forever", body: "Retries without a cap or limit, or a long timeout. Check the policy and the per-call timeout.", tone: coral, say: "If everything takes forever during an outage, your retries have no cap or limit, or the timeout is too long. Check the policy."}
+      - {tag: "429", title: "Still rate limited", body: "Too many calls in flight. Lower the Semaphore size; respect retry-after.", tone: amber, say: "Still rate limited? Too many calls in flight. Lower the semaphore size, and respect retry after."}
+      - {tag: "breaker", title: "Breaker never closes", body: "No half-open trial, or 400s counted as failures.", tone: blue, say: "A breaker that never closes usually has no half-open trial, or counts four hundreds as failures."}
+      - {tag: "cache", title: "Wrong cached answers", body: "The key misses a field: model, system prompt, parameters, or user.", tone: violet, say: "And wrong cached answers mean the key is missing a field: the model, the system prompt, a parameter, or the user."}
+
+  - type: recap
+    chapter: Module recap
+    heading: Module 7 recap
+    items:
+      - {text: "Classify failures: retry temporary ones, never permanent ones", say: "Module recap. Classify failures, retry the temporary ones, and never the permanent ones."}
+      - {text: "Backoff + jitter + limits + timeouts; a semaphore and retry-after for rate limits", say: "Use backoff, jitter, limits and timeouts, and a semaphore plus retry after for rate limits."}
+      - {text: "A circuit breaker per provider, and a fallback chain behind one interface", say: "A circuit breaker per provider, and a fallback chain behind one interface."}
+      - {text: "Route small vs large, escalate on failed checks, cache, trim context", say: "Route between small and large models, escalate on failed checks, cache, and trim the context."}
+      - {text: "Budgets before every call; a trace of every attempt; tests with fakes", say: "And reserve budget before every call, trace every attempt, and test it all with fakes."}
+
+  - type: quiz
+    chapter: Module quiz
+    number: 1
+    of: 5
+    question: "Which of these errors should the client retry?"
+    options: ["401 Unauthorized", "404 model not found", "503 Service Unavailable", "400 invalid parameter"]
+    answer: 2
+    explain: "503 is a temporary server problem. 4xx errors (except 429) mean the request itself is wrong."
+    say_question: >
+      Module quiz, question one. Which of these errors should the client retry?
+    say_answer: >
+      Five oh three. It's a temporary server problem. The others mean the request itself is wrong.
+
+  - type: quiz
+    number: 2
+    of: 5
+    question: "Why add random jitter to exponential backoff?"
+    options: ["To make retries faster", "To stop many clients retrying at the same moment", "To retry permanent errors", "To use less memory"]
+    answer: 1
+    explain: "Jitter spreads retries out, preventing the thundering herd."
+    say_question: >
+      Question two. Why add random jitter to exponential backoff?
+    say_answer: >
+      To stop many clients retrying at the same moment, the thundering herd.
+
+  - type: quiz
+    number: 3
+    of: 5
+    question: "A provider's breaker is OPEN. What does the client do with the next request?"
+    options: ["Waits for it to close", "Skips that provider and tries the next one in the chain", "Retries it 4 times", "Raises immediately"]
+    answer: 1
+    explain: "Open means: don't call it. The fallback chain moves on instantly."
+    say_question: >
+      Question three. A provider's breaker is open. What does the client do with the next request?
+    say_answer: >
+      It skips that provider, and tries the next one in the chain.
+
+  - type: quiz
+    number: 4
+    of: 5
+    question: "When does the client escalate to the large model?"
+    options: ["On every request", "When the router says the task is hard, or the small model's answer fails the check", "When the cache is empty", "When the budget is low"]
+    answer: 1
+    explain: "Hard tasks go straight to large; others start small and escalate only when the cheap check fails."
+    say_question: >
+      Question four. When does the client use the large model?
+    say_answer: >
+      When the router says the task is hard, or when the small model's answer fails the check.
+
+  - type: quiz
+    number: 5
+    of: 5
+    question: "How does the client make sure a call can't break the budget?"
+    options: ["It checks the bill at the end of the month", "It reserves the worst-case cost (input + max output tokens) before each call", "It uses only the local model", "It caches everything"]
+    answer: 1
+    explain: "Before paying, it estimates the maximum this call can cost and refuses if that could pass the budget."
+    say_question: >
+      And question five. How does the client make sure a call can't break the budget?
+    say_answer: >
+      It reserves the worst-case cost, input plus maximum output tokens, before each call, and refuses if it could pass the budget.
+
+  - type: callout
+    chapter: Extension challenge
+    kind: challenge
+    title: "Extend the Resilient API Agent"
+    body: "Pick one or more. Each needs code **and** a test. Hints are in the module's quiz.md."
+    say: >
+      If you want to go further, here's your extension challenge. Pick one or more, and write the code and a test for each.
+    items:
+      - {text: "A real adapter: wrap one provider's SDK and map its errors with `error_from_status`", say: "Write a real adapter for one provider's SDK, and map its errors with error from status."}
+      - {text: "Concurrency: `ask_many(requests, max_concurrent=5)` with an `asyncio.Semaphore`", say: "Add ask many, which runs many requests with a semaphore."}
+      - {text: "Context: trim the prompt with `trim_tool_result` when it's over a token limit", say: "Use the context helpers to trim a prompt that's over a token limit."}
+      - {text: "Metrics: count calls, retries, fallbacks and cache hits per provider", say: "Or count calls, retries, fallbacks and cache hits per provider, and print a summary."}
+
+  - type: links
+    chapter: Documentation
+    heading: Further reading
+    items:
+      - {title: "uv documentation", url: docs.astral.sh/uv}
+      - {title: "asyncio: wait_for, Semaphore, gather", url: docs.python.org/3/library/asyncio.html}
+      - {title: "HTTP 429 and Retry-After", url: developer.mozilla.org/docs/Web/HTTP/Status/429}
+      - {title: "Anthropic: rate limits, errors, prompt caching", url: docs.anthropic.com}
+      - {title: "OpenAI API reference", url: platform.openai.com/docs}
+      - {title: "Gemini API (google-genai)", url: ai.google.dev/gemini-api/docs}
+      - {title: "Ollama", url: ollama.com}
+      - {title: pytest, url: docs.pytest.org}
+    say: >
+      These are the official documents for everything we used. Each provider's rate limits, errors, and prices change over time, so always check their current docs. Links are in the description, and the full source code is in the course repository.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8
+    title: Model Context Protocol (MCP)
+    subtitle: "Connect agents to tools and data in a standard way. Project: a restricted file assistant MCP server."
+    say: >
+      That's Module 7 complete. Your agents can now survive rate limits, outages, and bad answers, and they keep their costs under control.
+      In Module 8, you'll connect agents to tools and data in a standard way, with the Model Context Protocol, and build a restricted file assistant server. See you there.
