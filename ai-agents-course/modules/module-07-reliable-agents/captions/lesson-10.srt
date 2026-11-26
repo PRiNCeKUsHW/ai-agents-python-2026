@@ -1,0 +1,639 @@
+1
+00:00:00,900 --> 00:00:01,960
+Welcome back.
+
+2
+00:00:02,310 --> 00:00:05,706
+The client already
+survives rate limits and outages.
+
+3
+00:00:06,056 --> 00:00:12,005
+Now we make it efficient and observable:
+routing with escalation, a response cache,
+
+4
+00:00:12,005 --> 00:00:14,944
+a hard budget, and a trace of every step.
+
+5
+00:00:15,293 --> 00:00:20,036
+Then we test it, troubleshoot it,
+and wrap up the module with a quiz and a
+
+6
+00:00:20,036 --> 00:00:20,676
+challenge.
+
+7
+00:00:22,476 --> 00:00:25,230
+Here's ask, the method your agent calls.
+
+8
+00:00:25,580 --> 00:00:29,147
+It's the whole flow of
+this module, in eighteen lines.
+
+9
+00:00:29,747 --> 00:00:35,354
+It starts a trace with a fresh id, and
+routes the request to the small or the large
+
+10
+00:00:35,354 --> 00:00:35,692
+tier.
+
+11
+00:00:36,292 --> 00:00:37,360
+Then the cache.
+
+12
+00:00:37,710 --> 00:00:40,299
+Same request, same tier, and still fresh?
+
+13
+00:00:40,649 --> 00:00:42,434
+Answer from the cache, for free.
+
+14
+00:00:43,034 --> 00:00:46,388
+Otherwise, call the tier's
+fallback chain from part one.
+
+15
+00:00:46,738 --> 00:00:51,440
+If the small model's answer fails
+the check, escalate to the large tier.
+
+16
+00:00:52,040 --> 00:00:57,197
+If even that fails the check, we give
+up with a clear error, rather than return
+
+17
+00:00:57,197 --> 00:00:57,524
+junk.
+
+18
+00:00:57,874 --> 00:01:00,480
+Otherwise we cache
+the answer and return it.
+
+19
+00:01:02,280 --> 00:01:08,290
+The router from lesson six: a cheap rule,
+long prompts or hard words go to the large
+
+20
+00:01:08,290 --> 00:01:08,648
+tier.
+
+21
+00:01:09,248 --> 00:01:15,284
+And the check: plain answers must not
+be empty, and JSON requests must parse, and
+
+22
+00:01:15,284 --> 00:01:17,073
+have every required key.
+
+23
+00:01:18,873 --> 00:01:25,110
+The cache key is the tier plus every
+field of the request, as JSON with sorted keys,
+
+24
+00:01:25,110 --> 00:01:29,490
+so the same request always
+gives the same key, then hashed.
+
+25
+00:01:30,090 --> 00:01:36,018
+get counts hits and misses, removes
+expired entries, and marks cached replies, so
+
+26
+00:01:36,018 --> 00:01:38,067
+callers and traces can tell.
+
+27
+00:01:38,667 --> 00:01:41,654
+And when it's full,
+put drops the oldest entry.
+
+28
+00:01:43,454 --> 00:01:45,448
+Now the budget, from lesson eight.
+
+29
+00:01:45,798 --> 00:01:49,405
+Before every single call,
+we reserve the worst case.
+
+30
+00:01:50,005 --> 00:01:55,940
+The worst case is the input tokens plus
+the maximum output tokens we allow, at this
+
+31
+00:01:55,940 --> 00:01:56,941
+model's price.
+
+32
+00:01:57,541 --> 00:02:02,994
+If spending that could push us over the
+budget, we trace a budget stop and refuse,
+
+33
+00:02:02,994 --> 00:02:04,524
+before paying anything.
+
+34
+00:02:04,874 --> 00:02:09,181
+The error says how much was
+spent, and what the next call could cost.
+
+35
+00:02:10,981 --> 00:02:17,174
+Prices are per million tokens, separately
+for input and output, for fictional small,
+
+36
+00:02:17,174 --> 00:02:18,943
+large, and local models.
+
+37
+00:02:19,293 --> 00:02:23,165
+These are examples, not
+any provider's real price list.
+
+38
+00:02:23,515 --> 00:02:25,771
+Put your provider's current prices here.
+
+39
+00:02:26,371 --> 00:02:32,309
+And the cost of a call is input tokens
+times the input price, plus output tokens
+
+40
+00:02:32,309 --> 00:02:34,017
+times the output price.
+
+41
+00:02:35,817 --> 00:02:41,243
+When something goes wrong in production,
+the first question is always: what happened
+
+42
+00:02:41,243 --> 00:02:42,276
+to this request?
+
+43
+00:02:42,626 --> 00:02:43,945
+Tracing answers it.
+
+44
+00:02:44,545 --> 00:02:50,375
+Every event records the request's trace
+id, the time since the request began, the
+
+45
+00:02:50,375 --> 00:02:52,391
+event name, and its details.
+
+46
+00:02:52,991 --> 00:02:59,062
+In production, write it as JSON, one
+object per line, which is easy to search and to
+
+47
+00:02:59,062 --> 00:03:00,724
+send to any log system.
+
+48
+00:03:01,324 --> 00:03:05,094
+For a terminal, a compact
+text format is easier to read.
+
+49
+00:03:05,444 --> 00:03:07,114
+That's what the demos use.
+
+50
+00:03:08,914 --> 00:03:12,081
+The normal scenario:
+the same question twice.
+
+51
+00:03:12,431 --> 00:03:16,701
+The first is answered by the
+primary provider, for a tiny cost.
+
+52
+00:03:17,051 --> 00:03:19,880
+The second is a cache hit, at zero cost.
+
+53
+00:03:20,480 --> 00:03:27,193
+Escalation: a JSON task goes to the
+small tier, but the fake primary returns broken
+
+54
+00:03:27,193 --> 00:03:27,597
+JSON.
+
+55
+00:03:27,947 --> 00:03:34,110
+The check fails, the request escalates to
+the large tier, and we get valid JSON with
+
+56
+00:03:34,110 --> 00:03:34,844
+both keys.
+
+57
+00:03:35,444 --> 00:03:37,820
+And the budget: five cents for the run.
+
+58
+00:03:38,170 --> 00:03:41,397
+The first question costs
+a tiny fraction of a cent.
+
+59
+00:03:41,747 --> 00:03:47,315
+The second asks the large model for up
+to four thousand output tokens, about six
+
+60
+00:03:47,315 --> 00:03:48,985
+cents in the worst case.
+
+61
+00:03:49,335 --> 00:03:54,511
+So the client refuses before paying,
+and the command exits with status one.
+
+62
+00:03:56,311 --> 00:04:02,757
+And with dash dash json, the same trace
+comes out as JSON lines, ready for a log
+
+63
+00:04:02,757 --> 00:04:03,321
+system.
+
+64
+00:04:03,671 --> 00:04:09,459
+Every line carries the trace id, so you
+can pull out one request's whole story with
+
+65
+00:04:09,459 --> 00:04:10,575
+a single search.
+
+66
+00:04:12,375 --> 00:04:18,581
+Reliability code must be tested, because
+the failures it handles are rare in normal
+
+67
+00:04:18,581 --> 00:04:18,880
+use.
+
+68
+00:04:19,230 --> 00:04:22,724
+Thanks to the fakes, every
+failure is easy to produce.
+
+69
+00:04:23,324 --> 00:04:29,052
+failing builds a call that raises the
+errors we give it, in order, then succeeds.
+
+70
+00:04:29,402 --> 00:04:31,137
+It also counts the calls.
+
+71
+00:04:31,737 --> 00:04:35,576
+run uses a fake clock, so
+the tests never really wait.
+
+72
+00:04:36,176 --> 00:04:40,043
+This test proves a bad
+request is tried exactly once.
+
+73
+00:04:40,643 --> 00:04:46,482
+And these two prove that retry after is
+respected, and that a two-minute retry after
+
+74
+00:04:46,482 --> 00:04:50,236
+is not waited for, so the
+chain can fall back instead.
+
+75
+00:04:52,036 --> 00:04:57,512
+For the whole client, make builds one
+with scripted fake providers and a fake clock,
+
+76
+00:04:57,512 --> 00:05:01,033
+and sends the trace to a
+string, so tests can read it.
+
+77
+00:05:01,633 --> 00:05:07,546
+This test checks the happy path, the
+cache hit, and that every log line is valid
+
+78
+00:05:07,546 --> 00:05:09,098
+JSON with a trace id.
+
+79
+00:05:09,698 --> 00:05:15,002
+And this one scripts four five oh
+threes on the first provider, and checks three
+
+80
+00:05:15,002 --> 00:05:18,980
+retries, a fallback, and an
+answer from the second provider.
+
+81
+00:05:20,780 --> 00:05:24,734
+The whole suite: fifty one
+tests, in a fraction of a second.
+
+82
+00:05:25,084 --> 00:05:30,695
+Outages, rate limits, breakers,
+escalations and budgets, all tested without a
+
+83
+00:05:30,695 --> 00:05:32,735
+network and without waiting.
+
+84
+00:05:33,335 --> 00:05:38,473
+And mypy in strict mode finds no
+issues in the fourteen source files.
+
+85
+00:05:40,273 --> 00:05:46,191
+If everything takes forever during an
+outage, your retries have no cap or limit, or
+
+86
+00:05:46,191 --> 00:05:47,902
+the timeout is too long.
+
+87
+00:05:48,252 --> 00:05:49,505
+Check the policy.
+
+88
+00:05:50,105 --> 00:05:51,363
+Still rate limited?
+
+89
+00:05:51,713 --> 00:05:53,251
+Too many calls in flight.
+
+90
+00:05:53,601 --> 00:05:57,279
+Lower the semaphore
+size, and respect retry after.
+
+91
+00:05:57,879 --> 00:06:03,995
+A breaker that never closes usually has
+no half-open trial, or counts four hundreds
+
+92
+00:06:03,995 --> 00:06:04,879
+as failures.
+
+93
+00:06:05,479 --> 00:06:10,874
+And wrong cached answers mean the key
+is missing a field: the model, the system
+
+94
+00:06:10,874 --> 00:06:13,128
+prompt, a parameter, or the user.
+
+95
+00:06:14,928 --> 00:06:16,234
+Module recap.
+
+96
+00:06:16,584 --> 00:06:21,715
+Classify failures, retry the
+temporary ones, and never the permanent ones.
+
+97
+00:06:22,315 --> 00:06:28,518
+Use backoff, jitter, limits and
+timeouts, and a semaphore plus retry after for rate
+
+98
+00:06:28,518 --> 00:06:29,041
+limits.
+
+99
+00:06:29,641 --> 00:06:34,720
+A circuit breaker per provider, and
+a fallback chain behind one interface.
+
+100
+00:06:35,320 --> 00:06:41,526
+Route between small and large models,
+escalate on failed checks, cache, and trim the
+
+101
+00:06:41,526 --> 00:06:42,117
+context.
+
+102
+00:06:42,717 --> 00:06:47,993
+And reserve budget before every call,
+trace every attempt, and test it all with
+
+103
+00:06:47,993 --> 00:06:48,394
+fakes.
+
+104
+00:06:50,194 --> 00:06:52,090
+Module quiz, question one.
+
+105
+00:06:52,440 --> 00:06:54,840
+Which of these errors
+should the client retry?
+
+106
+00:07:01,040 --> 00:07:02,164
+Five oh three.
+
+107
+00:07:02,514 --> 00:07:04,540
+It's a temporary server problem.
+
+108
+00:07:04,890 --> 00:07:07,675
+The others mean the
+request itself is wrong.
+
+109
+00:07:09,475 --> 00:07:10,565
+Question two.
+
+110
+00:07:10,915 --> 00:07:13,994
+Why add random jitter
+to exponential backoff?
+
+111
+00:07:20,194 --> 00:07:24,763
+To stop many clients retrying at
+the same moment, the thundering herd.
+
+112
+00:07:26,563 --> 00:07:27,694
+Question three.
+
+113
+00:07:28,044 --> 00:07:29,902
+A provider's breaker is open.
+
+114
+00:07:30,252 --> 00:07:32,924
+What does the client
+do with the next request?
+
+115
+00:07:39,124 --> 00:07:42,825
+It skips that provider, and
+tries the next one in the chain.
+
+116
+00:07:44,625 --> 00:07:45,739
+Question four.
+
+117
+00:07:46,089 --> 00:07:48,763
+When does the client use the large model?
+
+118
+00:07:54,963 --> 00:08:00,112
+When the router says the task is hard,
+or when the small model's answer fails the
+
+119
+00:08:00,112 --> 00:08:00,494
+check.
+
+120
+00:08:02,294 --> 00:08:03,658
+And question five.
+
+121
+00:08:04,008 --> 00:08:07,295
+How does the client make sure
+a call can't break the budget?
+
+122
+00:08:13,495 --> 00:08:19,589
+It reserves the worst-case cost, input
+plus maximum output tokens, before each call,
+
+123
+00:08:19,589 --> 00:08:22,491
+and refuses if it could pass the budget.
+
+124
+00:08:24,291 --> 00:08:27,771
+If you want to go further,
+here's your extension challenge.
+
+125
+00:08:28,121 --> 00:08:31,827
+Pick one or more, and write
+the code and a test for each.
+
+126
+00:08:32,427 --> 00:08:38,302
+Write a real adapter for one
+provider's SDK, and map its errors with error from
+
+127
+00:08:38,302 --> 00:08:38,822
+status.
+
+128
+00:08:39,422 --> 00:08:43,366
+Add ask many, which runs
+many requests with a semaphore.
+
+129
+00:08:43,966 --> 00:08:48,336
+Use the context helpers to trim
+a prompt that's over a token limit.
+
+130
+00:08:48,936 --> 00:08:54,740
+Or count calls, retries, fallbacks and
+cache hits per provider, and print a summary.
+
+131
+00:08:56,540 --> 00:09:00,136
+These are the official
+documents for everything we used.
+
+132
+00:09:00,486 --> 00:09:06,148
+Each provider's rate limits, errors,
+and prices change over time, so always check
+
+133
+00:09:06,148 --> 00:09:07,476
+their current docs.
+
+134
+00:09:07,826 --> 00:09:13,205
+Links are in the description, and the
+full source code is in the course repository.
+
+135
+00:09:19,805 --> 00:09:21,814
+That's Module 7 complete.
+
+136
+00:09:22,164 --> 00:09:27,911
+Your agents can now survive rate
+limits, outages, and bad answers, and they keep
+
+137
+00:09:27,911 --> 00:09:29,779
+their costs under control.
+
+138
+00:09:30,129 --> 00:09:35,850
+In Module 8, you'll connect agents to
+tools and data in a standard way, with the
+
+139
+00:09:35,850 --> 00:09:40,785
+Model Context Protocol, and build
+a restricted file assistant server.
+
+140
+00:09:41,135 --> 00:09:42,077
+See you there.

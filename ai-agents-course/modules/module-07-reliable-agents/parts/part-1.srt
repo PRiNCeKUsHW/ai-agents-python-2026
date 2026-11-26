@@ -1,0 +1,1760 @@
+1
+00:00:00,900 --> 00:00:04,812
+Welcome to Module 7,
+Reliable and Efficient Agents.
+
+2
+00:00:05,162 --> 00:00:09,872
+In Part Two you built agents from
+scratch: the loop, tools, and memory.
+
+3
+00:00:10,222 --> 00:00:11,775
+They work on your laptop.
+
+4
+00:00:12,125 --> 00:00:18,337
+But in production, the model API they
+depend on will be slow, overloaded, or down,
+
+5
+00:00:18,337 --> 00:00:20,609
+sometimes several times a day.
+
+6
+00:00:20,959 --> 00:00:26,046
+This module makes your agents survive
+that, and spend less money while they do it.
+
+7
+00:00:27,846 --> 00:00:33,532
+By the end of this lesson, you will be
+able to name the ways a model API call fails
+
+8
+00:00:33,532 --> 00:00:34,422
+in real life.
+
+9
+00:00:35,022 --> 00:00:40,284
+Tell temporary failures, which are
+worth retrying, from permanent ones, which are
+
+10
+00:00:40,284 --> 00:00:40,544
+not.
+
+11
+00:00:41,144 --> 00:00:47,122
+Explain why an agent that makes many
+calls fails far more often than a single call.
+
+12
+00:00:47,722 --> 00:00:51,366
+And know the tools this
+module builds to fix all of this.
+
+13
+00:00:53,166 --> 00:00:57,037
+Think of a model API as
+a busy restaurant kitchen.
+
+14
+00:00:57,387 --> 00:00:59,162
+Most orders come out fine.
+
+15
+00:00:59,512 --> 00:01:01,546
+But sometimes the kitchen is slow.
+
+16
+00:01:01,896 --> 00:01:06,046
+Sometimes it says, too many
+orders right now, come back in a minute.
+
+17
+00:01:06,396 --> 00:01:07,961
+Sometimes it is closed.
+
+18
+00:01:08,311 --> 00:01:11,260
+And sometimes the
+problem is your order itself.
+
+19
+00:01:11,610 --> 00:01:16,829
+A good waiter handles each of these
+differently, and that is exactly what our code
+
+20
+00:01:16,829 --> 00:01:17,911
+must learn to do.
+
+21
+00:01:19,711 --> 00:01:22,228
+Here are the failures
+you will actually meet.
+
+22
+00:01:22,578 --> 00:01:24,168
+First, too many requests.
+
+23
+00:01:24,518 --> 00:01:30,192
+The provider answers with status four
+twenty-nine, often with a retry after header
+
+24
+00:01:30,192 --> 00:01:31,853
+saying how long to wait.
+
+25
+00:01:32,203 --> 00:01:33,335
+That's temporary.
+
+26
+00:01:33,935 --> 00:01:39,539
+Second, the provider is overloaded or
+broken, and returns a five hundred class
+
+27
+00:01:39,539 --> 00:01:39,970
+error.
+
+28
+00:01:40,320 --> 00:01:42,084
+Usually temporary too.
+
+29
+00:01:42,684 --> 00:01:46,974
+Third, no answer in time: a
+timeout, or a dropped connection.
+
+30
+00:01:47,324 --> 00:01:48,776
+Usually temporary.
+
+31
+00:01:49,376 --> 00:01:55,908
+And fourth, your request itself is
+wrong: a bad parameter, a missing or invalid API
+
+32
+00:01:55,908 --> 00:01:59,056
+key, or a model name that doesn't exist.
+
+33
+00:01:59,406 --> 00:02:02,949
+Sending the same request
+again can never fix these.
+
+34
+00:02:03,549 --> 00:02:09,675
+There's also a quieter failure: the call
+succeeds, but the answer is unusable, like
+
+35
+00:02:09,675 --> 00:02:10,561
+broken JSON.
+
+36
+00:02:10,911 --> 00:02:12,862
+We'll handle that in lesson six.
+
+37
+00:02:14,662 --> 00:02:16,372
+Let's see what this looks like.
+
+38
+00:02:16,722 --> 00:02:20,338
+This script calls a
+fake model API twenty times.
+
+39
+00:02:20,688 --> 00:02:26,980
+It's fake on purpose: seeded, so every
+run is identical, and it needs no API key.
+
+40
+00:02:27,580 --> 00:02:31,584
+The fake API picks an
+outcome at random, from a fixed seed.
+
+41
+00:02:31,934 --> 00:02:34,250
+Six out of ten outcomes are success.
+
+42
+00:02:34,600 --> 00:02:39,756
+The other four are a rate limit, a
+server error, a timeout, and a bad request.
+
+43
+00:02:40,106 --> 00:02:42,016
+That's a deliberately bad day.
+
+44
+00:02:42,366 --> 00:02:46,477
+Real APIs usually do much
+better, but bad days happen.
+
+45
+00:02:47,077 --> 00:02:53,753
+Like a real SDK, every failure raises an
+exception, and success returns the answer.
+
+46
+00:02:54,353 --> 00:02:57,313
+We call it twenty
+times and count each outcome.
+
+47
+00:02:57,913 --> 00:03:03,147
+The result: fourteen successes, three
+timeouts, two bad requests, and one rate
+
+48
+00:03:03,147 --> 00:03:03,549
+limit.
+
+49
+00:03:03,899 --> 00:03:05,750
+Six failures out of twenty.
+
+50
+00:03:06,100 --> 00:03:10,851
+An agent with no error handling
+would have crashed on the very first one.
+
+51
+00:03:12,651 --> 00:03:17,168
+Now here's why this matters so
+much more for agents than for chatbots.
+
+52
+00:03:17,518 --> 00:03:19,942
+A chatbot makes one call per answer.
+
+53
+00:03:20,292 --> 00:03:26,310
+An agent makes many: it plans, calls a
+tool, reads the result, and calls the model
+
+54
+00:03:26,310 --> 00:03:26,750
+again.
+
+55
+00:03:27,100 --> 00:03:29,160
+Every call is a link in a chain.
+
+56
+00:03:29,510 --> 00:03:32,088
+If any link breaks, the whole task fails.
+
+57
+00:03:33,888 --> 00:03:39,846
+If every call must succeed, the chance
+that the whole task succeeds is the per-call
+
+58
+00:03:39,846 --> 00:03:43,364
+success rate,
+multiplied by itself once per step.
+
+59
+00:03:43,964 --> 00:03:49,611
+Even at ninety nine percent per call, a
+twenty-step task only succeeds about eighty
+
+60
+00:03:49,611 --> 00:03:51,244
+two percent of the time.
+
+61
+00:03:51,594 --> 00:03:53,829
+Almost one task in five fails.
+
+62
+00:03:54,429 --> 00:03:59,893
+And at ninety percent per call, a
+twenty-step agent succeeds only twelve percent of
+
+63
+00:03:59,893 --> 00:04:00,486
+the time.
+
+64
+00:04:00,836 --> 00:04:02,739
+Almost every task fails.
+
+65
+00:04:03,089 --> 00:04:07,544
+This is the real reason
+agents feel unreliable in production.
+
+66
+00:04:07,894 --> 00:04:09,210
+Not bad prompts.
+
+67
+00:04:09,560 --> 00:04:11,803
+Small failure rates, multiplied.
+
+68
+00:04:13,603 --> 00:04:15,442
+Pause the video and try this.
+
+69
+00:04:15,792 --> 00:04:22,363
+In flaky api dot py, make a hundred
+calls instead of twenty, and change the seed to
+
+70
+00:04:22,363 --> 00:04:22,679
+one.
+
+71
+00:04:23,029 --> 00:04:25,528
+Before you run it,
+guess how many will fail.
+
+72
+00:04:25,878 --> 00:04:27,154
+Then check your guess.
+
+73
+00:04:27,754 --> 00:04:29,262
+Guess first, then run it.
+
+74
+00:04:36,062 --> 00:04:41,370
+Every error handler in this module
+starts with one question: is this failure
+
+75
+00:04:41,370 --> 00:04:42,976
+temporary or permanent?
+
+76
+00:04:43,326 --> 00:04:49,355
+Temporary failures, like rate limits,
+server errors and timeouts, may succeed if you
+
+77
+00:04:49,355 --> 00:04:50,504
+try again later.
+
+78
+00:04:51,104 --> 00:04:52,980
+Permanent failures never will.
+
+79
+00:04:53,330 --> 00:04:59,887
+A bad request, a wrong API key, or a
+model that doesn't exist will fail in exactly
+
+80
+00:04:59,887 --> 00:05:01,806
+the same way every time.
+
+81
+00:05:02,156 --> 00:05:07,645
+Retrying them only wastes time, and
+with a rate limit, it can even make things
+
+82
+00:05:07,645 --> 00:05:08,068
+worse.
+
+83
+00:05:09,868 --> 00:05:15,550
+Here is everything this module builds,
+piece by piece, and in lessons nine and ten,
+
+84
+00:05:15,550 --> 00:05:17,535
+all together, in one project.
+
+85
+00:05:18,135 --> 00:05:24,069
+A cache answers repeated questions for
+free, and a router sends easy work to a cheap
+
+86
+00:05:24,069 --> 00:05:26,612
+model and hard work to a strong one.
+
+87
+00:05:27,212 --> 00:05:32,674
+Retries with backoff survive short
+failures, and a circuit breaker stops you from
+
+88
+00:05:32,674 --> 00:05:34,966
+hammering a provider that is down.
+
+89
+00:05:35,566 --> 00:05:41,479
+A fallback chain moves to another
+provider, or to a local model, when the first one
+
+90
+00:05:41,479 --> 00:05:41,907
+fails.
+
+91
+00:05:42,507 --> 00:05:48,257
+And budgets plus context engineering
+keep the cost of every request under control.
+
+92
+00:05:48,607 --> 00:05:52,110
+Every piece is small,
+plain Python that you can test.
+
+93
+00:05:53,910 --> 00:05:55,051
+Interview corner.
+
+94
+00:05:55,401 --> 00:06:00,646
+First question: which HTTP
+errors should an L L M client retry?
+
+95
+00:06:03,246 --> 00:06:08,832
+Four twenty-nine, after waiting, five
+hundred class errors, timeouts, and connection
+
+96
+00:06:08,832 --> 00:06:09,297
+errors.
+
+97
+00:06:09,647 --> 00:06:13,655
+Not four hundred, four oh one,
+four oh three, or four oh four.
+
+98
+00:06:14,005 --> 00:06:19,735
+The trap: retrying everything, which
+hides a broken API key and burns through your
+
+99
+00:06:19,735 --> 00:06:20,504
+rate limit.
+
+100
+00:06:21,104 --> 00:06:26,643
+Second question: why do agents
+fail more often than single L L M calls?
+
+101
+00:06:29,243 --> 00:06:31,991
+Because an agent task is a chain of calls.
+
+102
+00:06:32,341 --> 00:06:37,400
+Task success is roughly the per-call
+success raised to the number of steps.
+
+103
+00:06:37,750 --> 00:06:42,625
+Ninety nine percent over twenty
+steps is only about eighty two percent.
+
+104
+00:06:42,975 --> 00:06:47,703
+The trap: blaming the prompt, when
+the real cause is compounding failures.
+
+105
+00:06:48,303 --> 00:06:52,647
+Third: what does a four twenty-nine
+mean, and what should the client do?
+
+106
+00:06:55,247 --> 00:06:58,871
+You sent too many requests
+or tokens for your rate limit.
+
+107
+00:06:59,221 --> 00:07:05,048
+Wait, using retry after when it's
+there, then retry with backoff, and reduce how
+
+108
+00:07:05,048 --> 00:07:06,723
+many calls run at once.
+
+109
+00:07:07,073 --> 00:07:12,085
+The trap: retrying immediately in a
+tight loop, which keeps you rate limited.
+
+110
+00:07:13,885 --> 00:07:14,991
+Practice time.
+
+111
+00:07:15,341 --> 00:07:17,482
+Pause the video and work through these.
+
+112
+00:07:18,082 --> 00:07:21,726
+First: classify these
+as retry or don't retry.
+
+113
+00:07:22,076 --> 00:07:27,488
+Four twenty-nine, four oh one, five oh
+three, a timeout, four oh four, and five
+
+114
+00:07:27,488 --> 00:07:28,311
+twenty-nine.
+
+115
+00:07:28,911 --> 00:07:34,570
+Second: using agent steps dot py, how
+many steps can an agent with ninety five
+
+116
+00:07:34,570 --> 00:07:39,142
+percent per-call success take,
+and still succeed half the time?
+
+117
+00:07:39,742 --> 00:07:46,239
+Third: change flaky api dot py so it also
+counts how many of the failures were worth
+
+118
+00:07:46,239 --> 00:07:46,935
+retrying.
+
+119
+00:07:47,535 --> 00:07:52,779
+And a scenario: your agent works all
+morning, then fails every request for ten
+
+120
+00:07:52,779 --> 00:07:54,460
+minutes around lunchtime.
+
+121
+00:07:54,810 --> 00:07:56,706
+List three possible causes.
+
+122
+00:08:04,506 --> 00:08:05,364
+Quick check.
+
+123
+00:08:05,714 --> 00:08:07,708
+A call fails with four oh one.
+
+124
+00:08:08,058 --> 00:08:09,446
+What should your code do?
+
+125
+00:08:15,646 --> 00:08:16,973
+Stop and report it.
+
+126
+00:08:17,323 --> 00:08:23,161
+Four oh one means the key is missing
+or invalid, and the same request will fail
+
+127
+00:08:23,161 --> 00:08:23,974
+every time.
+
+128
+00:08:25,774 --> 00:08:26,953
+Second question.
+
+129
+00:08:27,303 --> 00:08:30,405
+Each call succeeds
+ninety five percent of the time.
+
+130
+00:08:30,755 --> 00:08:33,223
+How often does a ten-step task succeed?
+
+131
+00:08:39,423 --> 00:08:40,896
+About sixty percent.
+
+132
+00:08:41,246 --> 00:08:45,291
+Point nine five to the
+power of ten is roughly point six.
+
+133
+00:08:47,091 --> 00:08:52,732
+Model calls fail with rate limits,
+server errors, timeouts, bad requests, and
+
+134
+00:08:52,732 --> 00:08:53,978
+unusable answers.
+
+135
+00:08:54,578 --> 00:08:58,188
+Retry temporary
+failures, and never permanent ones.
+
+136
+00:08:58,788 --> 00:09:04,367
+Agents chain many calls, so small
+failure rates multiply into failed tasks.
+
+137
+00:09:04,967 --> 00:09:10,422
+The fix is a toolkit: cache, route,
+retry, break the circuit, fall back, and budget.
+
+138
+00:09:11,022 --> 00:09:16,236
+In the next lesson, we write retries
+properly: exponential backoff, jitter, and
+
+139
+00:09:16,236 --> 00:09:16,830
+timeouts.
+
+140
+00:09:18,630 --> 00:09:19,844
+That's lesson one.
+
+141
+00:09:20,194 --> 00:09:21,726
+See you in the next one.
+
+142
+00:09:23,545 --> 00:09:27,242
+In lesson one, we saw that
+many failures are temporary.
+
+143
+00:09:27,592 --> 00:09:30,372
+So the obvious fix is: just try again.
+
+144
+00:09:30,722 --> 00:09:34,576
+But retrying badly can turn
+a small outage into a big one.
+
+145
+00:09:34,926 --> 00:09:40,373
+In this lesson you'll learn to retry
+properly, with backoff, jitter, a limit, and a
+
+146
+00:09:40,373 --> 00:09:40,898
+timeout.
+
+147
+00:09:42,698 --> 00:09:47,423
+You will be able to explain why
+immediate retries make outages worse.
+
+148
+00:09:48,023 --> 00:09:50,726
+Compute exponential backoff, with a cap.
+
+149
+00:09:51,326 --> 00:09:55,412
+Add jitter, and explain the
+thundering herd problem it solves.
+
+150
+00:09:56,012 --> 00:09:59,518
+And write a retry loop with
+an attempt limit and a timeout.
+
+151
+00:10:01,318 --> 00:10:03,939
+Imagine a customer helpline that's busy.
+
+152
+00:10:04,289 --> 00:10:10,230
+If a thousand people redial instantly,
+again and again, the line stays jammed for
+
+153
+00:10:10,230 --> 00:10:10,890
+everyone.
+
+154
+00:10:11,240 --> 00:10:16,737
+If each caller waits a little longer
+each time, and not all at exactly the same
+
+155
+00:10:16,737 --> 00:10:20,285
+moment, the line clears,
+and everyone gets through.
+
+156
+00:10:20,635 --> 00:10:22,764
+That's the whole lesson in one picture.
+
+157
+00:10:24,564 --> 00:10:26,385
+On the left, the naive version.
+
+158
+00:10:26,735 --> 00:10:32,086
+It catches every error, including
+permanent ones, and retries instantly, forever.
+
+159
+00:10:32,436 --> 00:10:37,846
+Against a rate limit, that's the worst
+possible behaviour: each retry counts against
+
+160
+00:10:37,846 --> 00:10:39,907
+your limit, so you stay blocked.
+
+161
+00:10:40,507 --> 00:10:42,289
+On the right, the shape we want.
+
+162
+00:10:42,639 --> 00:10:48,096
+Only retryable errors, a growing wait
+between attempts, and a hard limit, after
+
+163
+00:10:48,096 --> 00:10:51,481
+which we give up, or
+fall back to something else.
+
+164
+00:10:53,281 --> 00:10:56,198
+The standard pattern
+is exponential backoff.
+
+165
+00:10:56,548 --> 00:11:01,966
+Wait half a second, then one, then two,
+then four, doubling each time, but never
+
+166
+00:11:01,966 --> 00:11:04,404
+more than a cap, here eight seconds.
+
+167
+00:11:04,754 --> 00:11:09,585
+Each failure makes the client back off
+further, which gives the provider room to
+
+168
+00:11:09,585 --> 00:11:10,068
+recover.
+
+169
+00:11:11,868 --> 00:11:17,221
+The exponential function doubles the
+wait each attempt, and min with the cap stops
+
+170
+00:11:17,221 --> 00:11:18,461
+it growing forever.
+
+171
+00:11:19,061 --> 00:11:24,726
+Full jitter picks a random wait,
+anywhere between zero and the exponential value.
+
+172
+00:11:25,076 --> 00:11:26,913
+I'll explain why in a moment.
+
+173
+00:11:27,513 --> 00:11:32,144
+And we print the wait before each
+of six retries, for four strategies.
+
+174
+00:11:32,494 --> 00:11:37,194
+The random generator is seeded, so
+the numbers are the same every run.
+
+175
+00:11:38,994 --> 00:11:41,072
+Immediate retries never wait.
+
+176
+00:11:41,422 --> 00:11:43,678
+A fixed one second never adapts.
+
+177
+00:11:44,028 --> 00:11:46,908
+Exponential grows, then stays at the cap.
+
+178
+00:11:47,258 --> 00:11:52,171
+And the jittered column is random,
+but always below the exponential value.
+
+179
+00:11:53,971 --> 00:11:55,156
+So why jitter?
+
+180
+00:11:55,506 --> 00:11:57,278
+Because of the thundering herd.
+
+181
+00:11:57,878 --> 00:12:00,518
+Picture a provider
+that blips for one second.
+
+182
+00:12:00,868 --> 00:12:04,949
+A thousand of your agent's
+calls fail at exactly the same moment.
+
+183
+00:12:05,549 --> 00:12:11,260
+With plain exponential backoff, they
+all compute the same wait, so all thousand
+
+184
+00:12:11,260 --> 00:12:15,959
+retry at the same instant, then
+again together two seconds later.
+
+185
+00:12:16,309 --> 00:12:20,729
+The provider gets hit by spike
+after spike, and falls over again.
+
+186
+00:12:21,329 --> 00:12:26,617
+With jitter, every client picks a
+different random wait, so the retries are spread
+
+187
+00:12:26,617 --> 00:12:26,875
+out.
+
+188
+00:12:27,225 --> 00:12:30,344
+The load is smooth,
+and the provider recovers.
+
+189
+00:12:30,694 --> 00:12:36,672
+This is why every major cloud provider
+recommends exponential backoff with jitter.
+
+190
+00:12:38,472 --> 00:12:41,211
+First, the set of retryable status codes.
+
+191
+00:12:41,561 --> 00:12:46,802
+And a fake provider, scripted to fail
+with five oh three, then four twenty-nine,
+
+192
+00:12:46,802 --> 00:12:47,588
+then answer.
+
+193
+00:12:48,188 --> 00:12:50,334
+The loop makes at most four attempts.
+
+194
+00:12:50,684 --> 00:12:56,733
+Each call is wrapped in asyncio wait
+for, with a timeout, so a hanging call can't
+
+195
+00:12:56,733 --> 00:12:57,331
+hang us.
+
+196
+00:12:57,931 --> 00:12:59,934
+On failure, we check two things.
+
+197
+00:13:00,284 --> 00:13:05,876
+If the status isn't retryable, or this
+was the last attempt, we re-raise the error.
+
+198
+00:13:06,226 --> 00:13:07,595
+No more retries.
+
+199
+00:13:08,195 --> 00:13:11,687
+Otherwise we wait, using
+full jitter, and try again.
+
+200
+00:13:12,037 --> 00:13:15,202
+The output shows two
+short waits, then the answer.
+
+201
+00:13:15,552 --> 00:13:19,924
+The waits are tiny here,
+fractions of a second, so the demo is quick.
+
+202
+00:13:20,274 --> 00:13:23,637
+In production, start
+around half a second to a second.
+
+203
+00:13:24,237 --> 00:13:30,024
+And when the fake provider returns four
+hundred, the loop gives up after exactly one
+
+204
+00:13:30,024 --> 00:13:33,193
+try, because a bad
+request will never succeed.
+
+205
+00:13:34,993 --> 00:13:37,680
+Retries only help if each attempt ends.
+
+206
+00:13:38,030 --> 00:13:42,083
+A call that hangs forever
+never fails, so it's never retried.
+
+207
+00:13:42,433 --> 00:13:44,722
+That's why every call needs a timeout.
+
+208
+00:13:45,322 --> 00:13:50,164
+This fake call takes three seconds,
+standing in for a provider that has stopped
+
+209
+00:13:50,164 --> 00:13:50,777
+answering.
+
+210
+00:13:51,377 --> 00:13:54,049
+asyncio wait for gives it half a second.
+
+211
+00:13:54,399 --> 00:14:00,402
+When time runs out, it cancels the call
+and raises a timeout error, which our retry
+
+212
+00:14:00,402 --> 00:14:02,210
+loop treats as retryable.
+
+213
+00:14:02,560 --> 00:14:06,603
+Most SDKs also accept a
+timeout setting directly.
+
+214
+00:14:06,953 --> 00:14:07,713
+Set it.
+
+215
+00:14:08,063 --> 00:14:10,198
+The defaults are often minutes long.
+
+216
+00:14:11,998 --> 00:14:14,261
+Here are sensible starting values.
+
+217
+00:14:14,611 --> 00:14:16,613
+Three to five attempts in total.
+
+218
+00:14:16,963 --> 00:14:18,649
+More mostly adds waiting.
+
+219
+00:14:19,249 --> 00:14:21,861
+A base delay of half a second to a second.
+
+220
+00:14:22,461 --> 00:14:24,704
+A cap between eight and thirty seconds.
+
+221
+00:14:25,054 --> 00:14:27,789
+An interactive agent
+can't wait for minutes.
+
+222
+00:14:28,389 --> 00:14:34,094
+A timeout per call of thirty seconds to
+two minutes, because long answers really do
+
+223
+00:14:34,094 --> 00:14:34,782
+take time.
+
+224
+00:14:35,382 --> 00:14:38,984
+And if the provider sends a
+retry after header, respect it.
+
+225
+00:14:39,334 --> 00:14:42,200
+It knows its own limits
+better than your formula.
+
+226
+00:14:42,550 --> 00:14:44,466
+More on that in the next lesson.
+
+227
+00:14:46,266 --> 00:14:47,423
+Pause and try.
+
+228
+00:14:47,773 --> 00:14:51,820
+Script the fake provider to
+fail four times, then succeed.
+
+229
+00:14:52,170 --> 00:14:54,077
+With four attempts, what happens?
+
+230
+00:14:54,427 --> 00:14:57,318
+What's the smallest
+number of attempts that succeeds?
+
+231
+00:14:57,918 --> 00:14:59,614
+Predict first, then run it.
+
+232
+00:15:06,414 --> 00:15:07,555
+Interview corner.
+
+233
+00:15:07,905 --> 00:15:12,624
+First: what is exponential backoff
+with jitter, and why do you need both?
+
+234
+00:15:15,224 --> 00:15:20,358
+Backoff doubles the wait after each
+failure, up to a cap, giving a struggling
+
+235
+00:15:20,358 --> 00:15:21,225
+service room.
+
+236
+00:15:21,575 --> 00:15:27,216
+Jitter randomises the wait, so clients
+that failed together don't retry together.
+
+237
+00:15:27,566 --> 00:15:32,307
+The trap: backoff without jitter,
+where everyone retries in lockstep.
+
+238
+00:15:32,907 --> 00:15:35,171
+Second: why must retries have a limit?
+
+239
+00:15:37,771 --> 00:15:43,555
+Without one, a long outage turns every
+request into an endless wait and endless
+
+240
+00:15:43,555 --> 00:15:43,921
+load.
+
+241
+00:15:44,271 --> 00:15:46,962
+After the limit, fail fast or fall back.
+
+242
+00:15:47,312 --> 00:15:53,772
+The trap: retries inside retries, where
+an agent loop retries a function that itself
+
+243
+00:15:53,772 --> 00:15:56,464
+retries, and the attempts multiply.
+
+244
+00:15:57,064 --> 00:15:59,927
+Third: is it safe to retry every request?
+
+245
+00:16:02,527 --> 00:16:06,998
+Only if it's idempotent, meaning
+repeating it has no extra effect.
+
+246
+00:16:07,348 --> 00:16:09,013
+Asking a model is safe.
+
+247
+00:16:09,363 --> 00:16:14,043
+A tool that sends an email or
+charges a card might do it twice.
+
+248
+00:16:14,393 --> 00:16:18,761
+Use an idempotency key, or
+don't retry it automatically.
+
+249
+00:16:19,111 --> 00:16:23,221
+The trap: a call that
+succeeded, but timed out on the way back.
+
+250
+00:16:25,021 --> 00:16:26,127
+Practice time.
+
+251
+00:16:26,727 --> 00:16:32,684
+First: with a base of one second and a
+cap of twenty, list the maximum waits before
+
+252
+00:16:32,684 --> 00:16:34,047
+retries one to six.
+
+253
+00:16:34,647 --> 00:16:40,221
+Second: add a max total wait to the retry
+function, and stop retrying when the waits
+
+254
+00:16:40,221 --> 00:16:41,747
+so far would exceed it.
+
+255
+00:16:42,347 --> 00:16:46,091
+Third: make the retry
+function print the total time it spent.
+
+256
+00:16:46,691 --> 00:16:51,923
+And a scenario: a tool charges a
+customer's card, and the call times out.
+
+257
+00:16:52,273 --> 00:16:53,528
+Should you retry?
+
+258
+00:16:53,878 --> 00:16:55,327
+What would make it safe?
+
+259
+00:17:03,127 --> 00:17:03,986
+Quick check.
+
+260
+00:17:04,336 --> 00:17:06,870
+Why add jitter to exponential backoff?
+
+261
+00:17:13,070 --> 00:17:17,477
+So clients that failed together
+don't all retry at the same moment.
+
+262
+00:17:19,277 --> 00:17:20,456
+Second question.
+
+263
+00:17:20,806 --> 00:17:23,203
+Base half a second, cap eight seconds.
+
+264
+00:17:23,553 --> 00:17:26,974
+What's the longest possible
+wait before the sixth retry?
+
+265
+00:17:33,174 --> 00:17:34,129
+Eight seconds.
+
+266
+00:17:34,479 --> 00:17:39,124
+Half times two to the fifth is
+sixteen, but the cap limits it to eight.
+
+267
+00:17:40,924 --> 00:17:44,897
+Retry only retryable
+errors, and only a few times.
+
+268
+00:17:45,497 --> 00:17:49,975
+Exponential backoff with a cap
+gives the provider room to recover.
+
+269
+00:17:50,575 --> 00:17:52,712
+Jitter prevents the thundering herd.
+
+270
+00:17:53,312 --> 00:17:58,489
+Every call needs a timeout, and
+only idempotent calls are safe to retry.
+
+271
+00:17:59,089 --> 00:18:04,099
+Next: what to do when you need many
+calls at once, without getting rate limited.
+
+272
+00:18:05,899 --> 00:18:07,160
+That's lesson two.
+
+273
+00:18:07,510 --> 00:18:09,043
+See you in the next one.
+
+274
+00:18:10,862 --> 00:18:17,254
+Agents often need many model calls at
+once: summarise fifty documents, check twenty
+
+275
+00:18:17,254 --> 00:18:20,027
+search results, or serve many users.
+
+276
+00:18:20,377 --> 00:18:22,497
+Run them one by one and it's slow.
+
+277
+00:18:22,847 --> 00:18:25,790
+Run them all at once
+and you hit the rate limit.
+
+278
+00:18:26,140 --> 00:18:28,626
+In this lesson,
+you'll find the middle path.
+
+279
+00:18:30,426 --> 00:18:35,362
+You will be able to explain the limits
+providers set, on requests and tokens per
+
+280
+00:18:35,362 --> 00:18:35,794
+minute.
+
+281
+00:18:36,394 --> 00:18:40,250
+Cap how many calls run at
+the same time, with a semaphore.
+
+282
+00:18:40,850 --> 00:18:45,656
+Read the retry after and rate
+limit headers a provider sends back.
+
+283
+00:18:46,256 --> 00:18:49,731
+And combine concurrency
+limits with retries, safely.
+
+284
+00:18:51,531 --> 00:18:53,689
+Think of a toll plaza on a highway.
+
+285
+00:18:54,039 --> 00:18:59,358
+There are only a few booths, so there's
+a limit on how many cars pass at the same
+
+286
+00:18:59,358 --> 00:19:02,183
+time, and on how
+many cars pass per minute.
+
+287
+00:19:02,533 --> 00:19:04,529
+If the plaza is full, you wait.
+
+288
+00:19:04,879 --> 00:19:08,652
+Ignore the barrier, and you get
+sent back to the end of the queue.
+
+289
+00:19:09,002 --> 00:19:13,082
+A model API's rate limit
+works exactly the same way.
+
+290
+00:19:14,882 --> 00:19:17,482
+Providers usually limit a few things.
+
+291
+00:19:17,832 --> 00:19:21,133
+Requests per minute: how
+many calls you may start.
+
+292
+00:19:21,733 --> 00:19:26,589
+Tokens per minute: how many
+input and output tokens you may use.
+
+293
+00:19:26,939 --> 00:19:31,246
+A few huge requests can hit
+this while the request limit is fine.
+
+294
+00:19:31,846 --> 00:19:36,945
+Some also limit concurrent requests,
+how many calls run at the same moment.
+
+295
+00:19:37,545 --> 00:19:40,530
+And sometimes the
+whole provider is overloaded.
+
+296
+00:19:40,880 --> 00:19:46,140
+That's not your limit at all, but the
+fix looks similar: slow down and retry later.
+
+297
+00:19:46,740 --> 00:19:50,722
+Your exact limits depend on
+your provider and your account tier.
+
+298
+00:19:51,072 --> 00:19:56,568
+They're listed in your provider's
+console and documentation, and they're also sent
+
+299
+00:19:56,568 --> 00:19:59,181
+back with every response, as we'll see.
+
+300
+00:20:00,981 --> 00:20:06,525
+In module one you learned asyncio
+gather, which runs many calls concurrently.
+
+301
+00:20:06,875 --> 00:20:11,903
+Point it at a hundred calls, and all
+hundred start in the same millisecond.
+
+302
+00:20:12,253 --> 00:20:16,782
+Most get a four twenty-nine, and
+then their retries pile up on top.
+
+303
+00:20:17,382 --> 00:20:20,920
+The fix is a semaphore:
+a counter of free slots.
+
+304
+00:20:21,270 --> 00:20:23,565
+At most five calls run at any moment.
+
+305
+00:20:23,915 --> 00:20:25,537
+The others wait their turn.
+
+306
+00:20:25,887 --> 00:20:29,438
+You keep most of the speed,
+and you stay inside the limit.
+
+307
+00:20:31,238 --> 00:20:33,466
+Each call enters async with limit.
+
+308
+00:20:33,816 --> 00:20:38,514
+If all three slots are taken, it
+waits right there until one is free.
+
+309
+00:20:39,114 --> 00:20:44,605
+Inside, we count how many calls are
+running, remember the highest number we ever
+
+310
+00:20:44,605 --> 00:20:48,036
+saw, and fake a network
+call of point two seconds.
+
+311
+00:20:48,636 --> 00:20:54,583
+One semaphore with three slots, shared by
+all ten calls, and gather starts them all.
+
+312
+00:20:55,183 --> 00:21:00,763
+The result: ten replies, in order,
+never more than three at once, and about point
+
+313
+00:21:00,763 --> 00:21:02,348
+eight seconds in total.
+
+314
+00:21:02,698 --> 00:21:05,205
+One by one would have taken two seconds.
+
+315
+00:21:05,555 --> 00:21:09,770
+Ten calls, three slots, so
+four rounds of point two seconds.
+
+316
+00:21:11,570 --> 00:21:12,726
+Pause and try.
+
+317
+00:21:13,076 --> 00:21:16,313
+Change the semaphore
+to ten slots, then to one.
+
+318
+00:21:16,663 --> 00:21:20,282
+Predict the peak and the
+total time for each, then run it.
+
+319
+00:21:20,882 --> 00:21:22,270
+Predict, then run it.
+
+320
+00:21:29,070 --> 00:21:30,863
+You don't have to guess your limits.
+
+321
+00:21:31,213 --> 00:21:33,811
+Providers send them
+back in response headers.
+
+322
+00:21:34,161 --> 00:21:40,159
+The names differ between providers, so
+check your provider's documentation, but the
+
+323
+00:21:40,159 --> 00:21:41,533
+ideas are the same.
+
+324
+00:21:42,133 --> 00:21:47,972
+Here are example headers from a four
+twenty-nine response: retry after, the request
+
+325
+00:21:47,972 --> 00:21:51,560
+limit, and how many
+requests remain in this window.
+
+326
+00:21:51,910 --> 00:21:53,017
+Zero remaining.
+
+327
+00:21:53,617 --> 00:21:58,240
+Retry after can be a number of
+seconds, or a full date and time.
+
+328
+00:21:58,590 --> 00:22:03,090
+This function handles both, and
+returns None when the header is missing.
+
+329
+00:22:03,690 --> 00:22:06,126
+So the provider asked for twelve seconds.
+
+330
+00:22:06,476 --> 00:22:08,506
+The date form works out to thirty.
+
+331
+00:22:08,856 --> 00:22:12,681
+And no header gives None, so
+we fall back to our own backoff.
+
+332
+00:22:13,031 --> 00:22:18,123
+The rule: when the provider tells you
+how long to wait, wait at least that long.
+
+333
+00:22:19,923 --> 00:22:22,000
+Here's how the pieces fit together.
+
+334
+00:22:22,600 --> 00:22:27,228
+A hundred tasks go through one
+semaphore, so at most five are in flight.
+
+335
+00:22:27,828 --> 00:22:30,149
+Each makes its call, with a timeout.
+
+336
+00:22:30,499 --> 00:22:33,907
+On success, the slot is
+released for the next task.
+
+337
+00:22:34,507 --> 00:22:40,218
+On a four twenty-nine, it waits, using
+retry after, or backoff with jitter, and
+
+338
+00:22:40,218 --> 00:22:40,797
+retries.
+
+339
+00:22:41,147 --> 00:22:47,124
+One subtle detail: the retry happens
+inside the slot, so retries never push you
+
+340
+00:22:47,124 --> 00:22:49,016
+above five calls at once.
+
+341
+00:22:50,816 --> 00:22:51,957
+Interview corner.
+
+342
+00:22:52,307 --> 00:22:57,903
+First: how do you send a thousand L L
+M requests quickly without hitting rate
+
+343
+00:22:57,903 --> 00:22:58,412
+limits?
+
+344
+00:23:01,012 --> 00:23:06,678
+Run them concurrently with asyncio, but
+cap the calls in flight with a semaphore
+
+345
+00:23:06,678 --> 00:23:08,095
+sized to your limit.
+
+346
+00:23:08,445 --> 00:23:12,749
+Retry four twenty-nines with
+backoff, jitter and retry after.
+
+347
+00:23:13,099 --> 00:23:18,329
+And for big offline jobs, use the
+provider's batch API if it has one.
+
+348
+00:23:18,679 --> 00:23:21,427
+The trap: gather on all thousand at once.
+
+349
+00:23:22,027 --> 00:23:26,321
+Second: what's the difference
+between a concurrency limit and a rate limit?
+
+350
+00:23:28,921 --> 00:23:32,506
+Concurrency is how many
+calls run at the same moment.
+
+351
+00:23:32,856 --> 00:23:36,509
+Rate is how many calls,
+or tokens, per time window.
+
+352
+00:23:36,859 --> 00:23:41,570
+Very short calls can hit the
+rate limit even with low concurrency.
+
+353
+00:23:41,920 --> 00:23:46,350
+The trap: assuming a semaphore
+alone keeps you under a per-minute limit.
+
+354
+00:23:46,950 --> 00:23:49,773
+Third: what should you do
+with a retry after header?
+
+355
+00:23:52,373 --> 00:23:53,851
+Wait at least that long.
+
+356
+00:23:54,201 --> 00:23:57,318
+It may be seconds, or an HTTP date.
+
+357
+00:23:57,668 --> 00:24:03,176
+If it's longer than your request can
+afford, fail over to another provider instead.
+
+358
+00:24:03,526 --> 00:24:06,354
+The trap: ignoring it and retrying sooner.
+
+359
+00:24:08,154 --> 00:24:09,260
+Practice time.
+
+360
+00:24:09,860 --> 00:24:14,305
+First: twenty calls of half a
+second each, with a semaphore of four.
+
+361
+00:24:14,655 --> 00:24:15,945
+How long in total?
+
+362
+00:24:16,545 --> 00:24:22,461
+Second: make retry after seconds
+handle junk values, like a negative number or
+
+363
+00:24:22,461 --> 00:24:23,978
+random text, safely.
+
+364
+00:24:24,578 --> 00:24:30,286
+Third: add a requests per minute limit,
+at most N calls started in any sixty second
+
+365
+00:24:30,286 --> 00:24:30,768
+window.
+
+366
+00:24:31,368 --> 00:24:36,813
+And a scenario: ten users each start
+an agent that makes thirty calls, and your
+
+367
+00:24:36,813 --> 00:24:39,087
+limit is fifty requests a minute.
+
+368
+00:24:39,437 --> 00:24:40,751
+Design the limits.
+
+369
+00:24:48,551 --> 00:24:49,410
+Quick check.
+
+370
+00:24:49,760 --> 00:24:53,694
+Ten calls of point two
+seconds, with a semaphore of five.
+
+371
+00:24:54,044 --> 00:24:55,570
+About how long in total?
+
+372
+00:25:01,770 --> 00:25:03,442
+About point four seconds.
+
+373
+00:25:03,792 --> 00:25:05,162
+Two rounds of five.
+
+374
+00:25:06,962 --> 00:25:08,141
+Second question.
+
+375
+00:25:08,491 --> 00:25:12,303
+A four twenty-nine
+arrives with retry after twenty.
+
+376
+00:25:12,653 --> 00:25:15,269
+Your formula says one point three seconds.
+
+377
+00:25:15,619 --> 00:25:16,685
+What do you do?
+
+378
+00:25:22,885 --> 00:25:27,049
+Wait at least twenty seconds,
+or fail over to another provider.
+
+379
+00:25:27,399 --> 00:25:29,207
+The provider's number wins.
+
+380
+00:25:31,007 --> 00:25:36,093
+Providers limit requests and tokens
+per minute, and sometimes concurrency.
+
+381
+00:25:36,693 --> 00:25:39,463
+A semaphore caps the
+number of calls in flight.
+
+382
+00:25:40,063 --> 00:25:43,296
+Read retry after and
+the rate limit headers.
+
+383
+00:25:43,646 --> 00:25:45,251
+The provider knows best.
+
+384
+00:25:45,851 --> 00:25:50,340
+And retry inside the slot,
+so retries never add extra load.
+
+385
+00:25:50,940 --> 00:25:55,108
+Next: what to do when a
+provider isn't just busy, but down.
+
+386
+00:25:55,458 --> 00:25:56,729
+Circuit breakers.
+
+387
+00:25:58,529 --> 00:25:59,814
+That's lesson three.
+
+388
+00:26:00,164 --> 00:26:01,697
+See you in the next one.

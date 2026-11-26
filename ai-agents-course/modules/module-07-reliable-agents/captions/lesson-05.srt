@@ -1,0 +1,640 @@
+1
+00:00:00,900 --> 00:00:04,756
+An open circuit breaker
+stops you calling a dead provider.
+
+2
+00:00:05,106 --> 00:00:07,240
+But your users still want an answer.
+
+3
+00:00:07,590 --> 00:00:13,709
+In this lesson, you'll put several
+providers behind one small interface, OpenAI,
+
+4
+00:00:13,709 --> 00:00:19,906
+Gemini, Anthropic, and a local model
+with Ollama, and build a fallback chain that
+
+5
+00:00:19,906 --> 00:00:23,272
+moves to the next one
+when a provider fails.
+
+6
+00:00:25,072 --> 00:00:28,198
+You will define one
+small ModelClient interface.
+
+7
+00:00:28,798 --> 00:00:32,234
+Write thin adapters for
+several providers behind it.
+
+8
+00:00:32,834 --> 00:00:36,344
+Turn every provider's
+errors into one set of errors.
+
+9
+00:00:36,944 --> 00:00:40,545
+And build a fallback chain
+that also checks structured output.
+
+10
+00:00:42,345 --> 00:00:46,008
+Think of a travel
+charger with universal adapters.
+
+11
+00:00:46,358 --> 00:00:48,820
+The charger itself never changes.
+
+12
+00:00:49,170 --> 00:00:52,932
+Only the small plug adapter
+changes with the country's socket.
+
+13
+00:00:53,282 --> 00:00:57,084
+And if one socket is dead,
+you just plug into the next one.
+
+14
+00:00:57,434 --> 00:01:02,067
+Our agent is the charger, and
+each provider gets a small adapter.
+
+15
+00:01:03,867 --> 00:01:06,219
+Why bother with more than one provider?
+
+16
+00:01:06,569 --> 00:01:07,830
+First, outages.
+
+17
+00:01:08,180 --> 00:01:12,461
+Your main provider has a bad
+hour, and your users never notice.
+
+18
+00:01:13,061 --> 00:01:14,463
+Second, rate limits.
+
+19
+00:01:14,813 --> 00:01:20,604
+A big batch job uses up your limit on one
+provider, and the overflow goes elsewhere.
+
+20
+00:01:21,204 --> 00:01:22,733
+Third, cost and fit.
+
+21
+00:01:23,083 --> 00:01:26,689
+Different models are better
+or cheaper for different tasks.
+
+22
+00:01:27,289 --> 00:01:29,849
+And fourth, privacy and offline use.
+
+23
+00:01:30,199 --> 00:01:35,453
+A local model running with Ollama
+keeps sensitive data on your own machine, and
+
+24
+00:01:35,453 --> 00:01:37,248
+works without the internet.
+
+25
+00:01:39,048 --> 00:01:41,381
+Here's the interface and the adapters.
+
+26
+00:01:41,731 --> 00:01:47,837
+This file is a sketch: it needs each
+provider's SDK installed and an API key, so we
+
+27
+00:01:47,837 --> 00:01:50,191
+read it here rather than run it.
+
+28
+00:01:50,541 --> 00:01:55,649
+The demos in this module use fakes,
+so you can follow along without any key.
+
+29
+00:01:56,249 --> 00:01:59,046
+The interface is a Protocol from typing.
+
+30
+00:01:59,396 --> 00:02:05,081
+Anything with a name and a complete
+method that takes a prompt and returns text
+
+31
+00:02:05,081 --> 00:02:06,880
+counts as a model client.
+
+32
+00:02:07,230 --> 00:02:10,430
+The rest of your agent
+only ever talks to this.
+
+33
+00:02:11,030 --> 00:02:17,287
+The Anthropic adapter calls messages
+create, and the text is in content, zero, dot
+
+34
+00:02:17,287 --> 00:02:17,668
+text.
+
+35
+00:02:18,268 --> 00:02:24,961
+The OpenAI adapter calls chat
+completions create, and the text is in choices, zero,
+
+36
+00:02:24,961 --> 00:02:26,332
+message, content.
+
+37
+00:02:26,932 --> 00:02:33,171
+And the Gemini adapter, using the
+google gen A I package, calls models generate
+
+38
+00:02:33,171 --> 00:02:35,383
+content, and reads dot text.
+
+39
+00:02:35,733 --> 00:02:41,405
+Three different SDKs, three different
+shapes, and one identical method on the
+
+40
+00:02:41,405 --> 00:02:41,994
+outside.
+
+41
+00:02:42,344 --> 00:02:46,399
+Check each provider's current
+docs for model names and options.
+
+42
+00:02:48,199 --> 00:02:51,375
+Ollama runs open
+models on your own machine.
+
+43
+00:02:51,725 --> 00:02:56,632
+You install it, pull a model, and
+the Python package talks to it locally.
+
+44
+00:02:56,982 --> 00:02:59,900
+No API key, and no per-token bill.
+
+45
+00:03:00,250 --> 00:03:05,558
+It's usually slower and less capable
+than the big hosted models, which makes it a
+
+46
+00:03:05,558 --> 00:03:06,869
+perfect last resort.
+
+47
+00:03:07,469 --> 00:03:11,089
+Every SDK raises its
+own exception classes.
+
+48
+00:03:11,439 --> 00:03:17,743
+But most of them carry the HTTP status
+somewhere, as status code, code, or status.
+
+49
+00:03:18,093 --> 00:03:19,435
+This helper finds it.
+
+50
+00:03:19,785 --> 00:03:25,372
+With the status in hand, we can map any
+provider's failure into our own small set of
+
+51
+00:03:25,372 --> 00:03:25,838
+errors.
+
+52
+00:03:27,638 --> 00:03:30,308
+Here's the mapping
+we'll use in the project.
+
+53
+00:03:30,658 --> 00:03:36,294
+A four twenty-nine from any provider
+becomes our RateLimited error, carrying the
+
+54
+00:03:36,294 --> 00:03:37,563
+retry after value.
+
+55
+00:03:37,913 --> 00:03:41,040
+Retry it, and fall back
+if the wait is too long.
+
+56
+00:03:41,640 --> 00:03:43,856
+Server errors become ServerError.
+
+57
+00:03:44,206 --> 00:03:46,000
+Retry, then fall back.
+
+58
+00:03:46,600 --> 00:03:49,607
+Timeouts and connection
+errors become our Timeout.
+
+59
+00:03:49,957 --> 00:03:51,027
+Same treatment.
+
+60
+00:03:51,627 --> 00:03:54,154
+And four hundreds become BadRequest.
+
+61
+00:03:54,504 --> 00:03:55,728
+Never retried.
+
+62
+00:03:56,078 --> 00:04:01,362
+Falling back can still help, for
+example if one provider rejects a parameter the
+
+63
+00:04:01,362 --> 00:04:02,287
+others accept.
+
+64
+00:04:02,887 --> 00:04:06,682
+The rest of the agent only
+ever sees these four errors.
+
+65
+00:04:07,032 --> 00:04:10,693
+Swap a provider, and
+nothing else in your code changes.
+
+66
+00:04:12,493 --> 00:04:15,825
+Now the chain itself,
+with four fake providers.
+
+67
+00:04:16,175 --> 00:04:20,787
+They're clearly named fake, and they
+behave exactly the way we script them.
+
+68
+00:04:21,387 --> 00:04:27,349
+The fake client has the same shape as a
+real adapter: a name, and a complete method.
+
+69
+00:04:27,699 --> 00:04:33,596
+When it's down, it raises our own
+ProviderDown error, like an adapter would after
+
+70
+00:04:33,596 --> 00:04:35,344
+mapping the SDK's error.
+
+71
+00:04:35,944 --> 00:04:37,921
+ask tries each client in order.
+
+72
+00:04:38,271 --> 00:04:43,190
+It parses the reply as JSON and
+checks every required key is there.
+
+73
+00:04:43,540 --> 00:04:48,967
+That's structured output reliability:
+an answer that can't be parsed counts as a
+
+74
+00:04:48,967 --> 00:04:49,781
+failure too.
+
+75
+00:04:50,381 --> 00:04:56,185
+A provider that's down, or that returns
+broken JSON, is logged, and we move to the
+
+76
+00:04:56,185 --> 00:04:56,823
+next one.
+
+77
+00:04:57,173 --> 00:04:59,546
+Only if all of them fail do we raise.
+
+78
+00:05:00,146 --> 00:05:02,380
+The chain: the first fake is down.
+
+79
+00:05:02,730 --> 00:05:05,852
+The second is up, but returns broken JSON.
+
+80
+00:05:06,202 --> 00:05:07,405
+The third works.
+
+81
+00:05:07,755 --> 00:05:11,514
+And the local model waits
+at the end as a last resort.
+
+82
+00:05:12,114 --> 00:05:18,306
+The output: the first fails with five oh
+three, the second fails the JSON check, and
+
+83
+00:05:18,306 --> 00:05:21,991
+the third answers with
+valid JSON, with both keys.
+
+84
+00:05:22,341 --> 00:05:25,224
+The user never sees
+the first two failures.
+
+85
+00:05:27,024 --> 00:05:28,181
+Pause and try.
+
+86
+00:05:28,531 --> 00:05:31,547
+Make every provider
+fail except the local one.
+
+87
+00:05:31,897 --> 00:05:34,042
+Then make the local one fail too.
+
+88
+00:05:34,392 --> 00:05:37,967
+What happens, and what
+should a real agent show the user?
+
+89
+00:05:38,567 --> 00:05:39,955
+Predict, then run it.
+
+90
+00:05:46,755 --> 00:05:48,304
+A few things to watch.
+
+91
+00:05:48,654 --> 00:05:51,079
+Prompts don't always transfer perfectly.
+
+92
+00:05:51,429 --> 00:05:54,272
+Test your prompt on
+every provider in the chain.
+
+93
+00:05:54,872 --> 00:06:00,172
+The same request has different token
+counts and prices on different providers.
+
+94
+00:06:00,522 --> 00:06:02,594
+Budget for the most expensive one.
+
+95
+00:06:03,194 --> 00:06:06,104
+Validate structured
+output from every provider.
+
+96
+00:06:06,454 --> 00:06:08,128
+Never trust it blindly.
+
+97
+00:06:08,728 --> 00:06:11,212
+And always log which provider answered.
+
+98
+00:06:11,562 --> 00:06:15,354
+When quality changes, that's
+the first thing you'll want to know.
+
+99
+00:06:15,704 --> 00:06:17,824
+The project traces every attempt.
+
+100
+00:06:19,624 --> 00:06:20,765
+Interview corner.
+
+101
+00:06:21,115 --> 00:06:26,340
+First: how would you make an L L M
+app resilient to one provider going down?
+
+102
+00:06:28,940 --> 00:06:34,647
+Put providers behind one interface with
+small adapters, map their errors to one set
+
+103
+00:06:34,647 --> 00:06:39,047
+of errors, and use a fallback
+chain with a breaker per provider.
+
+104
+00:06:39,397 --> 00:06:43,909
+Validate the output from every
+provider, and log which one answered.
+
+105
+00:06:44,259 --> 00:06:50,317
+The trap: provider-specific SDK calls
+and exceptions scattered all over the code.
+
+106
+00:06:50,917 --> 00:06:54,663
+Second: what is a Python
+Protocol, and why use it here?
+
+107
+00:06:57,263 --> 00:07:00,182
+A Protocol defines an interface by shape.
+
+108
+00:07:00,532 --> 00:07:05,400
+Any class with the right attributes
+and methods fits, without inheritance.
+
+109
+00:07:05,750 --> 00:07:10,607
+Real adapters and test fakes
+both satisfy it, and mypy checks them.
+
+110
+00:07:10,957 --> 00:07:14,533
+The trap: a big base
+class full of provider logic.
+
+111
+00:07:15,133 --> 00:07:18,130
+Third: when is a
+local model a good fallback?
+
+112
+00:07:20,730 --> 00:07:24,917
+When availability or privacy
+matters more than top quality.
+
+113
+00:07:25,267 --> 00:07:30,809
+There's no provider rate limit and no
+per-token cost, but it needs hardware and is
+
+114
+00:07:30,809 --> 00:07:31,822
+usually weaker.
+
+115
+00:07:32,172 --> 00:07:36,028
+So use it for simpler
+tasks, or as a last resort.
+
+116
+00:07:36,378 --> 00:07:40,922
+The trap: expecting the same
+quality as a large hosted model.
+
+117
+00:07:42,722 --> 00:07:43,828
+Practice time.
+
+118
+00:07:44,428 --> 00:07:49,856
+First: time each attempt in ask, and
+print the milliseconds next to each provider.
+
+119
+00:07:50,456 --> 00:07:55,102
+Second: make ask return which
+provider answered, together with the data.
+
+120
+00:07:55,702 --> 00:08:01,015
+Third: write a fake client that only
+works on every second call, and put it in the
+
+121
+00:08:01,015 --> 00:08:01,403
+chain.
+
+122
+00:08:02,003 --> 00:08:06,758
+And a scenario: your fallback
+provider is three times more expensive.
+
+123
+00:08:07,108 --> 00:08:08,780
+When should you not fall back?
+
+124
+00:08:16,580 --> 00:08:17,439
+Quick check.
+
+125
+00:08:17,789 --> 00:08:22,845
+Provider A returns two hundred,
+but the JSON is missing a required key.
+
+126
+00:08:23,195 --> 00:08:24,557
+What should the chain do?
+
+127
+00:08:30,757 --> 00:08:33,916
+Treat it as a failure,
+and try the next provider.
+
+128
+00:08:35,716 --> 00:08:36,895
+Second question.
+
+129
+00:08:37,245 --> 00:08:41,475
+Why map every SDK's exceptions
+to your own small set of errors?
+
+130
+00:08:47,675 --> 00:08:53,187
+So the retry, breaker and fallback
+logic is written once, and works for every
+
+131
+00:08:53,187 --> 00:08:53,832
+provider.
+
+132
+00:08:55,632 --> 00:09:00,135
+One ModelClient interface,
+and one thin adapter per provider.
+
+133
+00:09:00,735 --> 00:09:04,451
+Map every provider's
+errors to one small set of errors.
+
+134
+00:09:05,051 --> 00:09:10,770
+A fallback chain tries providers in
+order, with a local model as the last resort.
+
+135
+00:09:11,370 --> 00:09:13,281
+And validate structured output.
+
+136
+00:09:13,631 --> 00:09:15,949
+An unusable answer is a failure.
+
+137
+00:09:16,549 --> 00:09:19,769
+Next: not every request
+needs the biggest model.
+
+138
+00:09:20,119 --> 00:09:21,170
+Model routing.
+
+139
+00:09:22,970 --> 00:09:24,295
+That's lesson five.
+
+140
+00:09:24,645 --> 00:09:26,178
+See you in the next one.

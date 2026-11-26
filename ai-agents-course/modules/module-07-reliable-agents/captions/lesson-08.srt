@@ -1,0 +1,551 @@
+1
+00:00:00,900 --> 00:00:06,386
+Every token you send costs money and
+time, and too much irrelevant text makes
+
+2
+00:00:06,386 --> 00:00:08,238
+answers worse, not better.
+
+3
+00:00:08,588 --> 00:00:14,770
+Agents are especially at risk: tool
+results, search pages, and logs pile up in the
+
+4
+00:00:14,770 --> 00:00:15,750
+context fast.
+
+5
+00:00:16,100 --> 00:00:21,592
+Context engineering is deciding what
+goes in, in what order, and what stays out.
+
+6
+00:00:23,392 --> 00:00:27,285
+You will count tokens before
+a call, and estimate its cost.
+
+7
+00:00:27,885 --> 00:00:32,230
+Trim large tool results,
+without losing the important parts.
+
+8
+00:00:32,830 --> 00:00:36,678
+Order content well:
+instructions first, the question last.
+
+9
+00:00:37,278 --> 00:00:40,658
+And enforce token and
+cost budgets per request.
+
+10
+00:00:42,458 --> 00:00:44,862
+Think of packing a cabin bag for a flight.
+
+11
+00:00:45,212 --> 00:00:48,900
+There's a weight limit, so you
+don't throw in your whole wardrobe.
+
+12
+00:00:49,250 --> 00:00:54,288
+You pack what this trip needs, put the
+important things where you can reach them,
+
+13
+00:00:54,288 --> 00:00:55,967
+and leave the rest at home.
+
+14
+00:00:56,317 --> 00:01:00,550
+Go over the limit, and you pay
+extra, or get turned away at the gate.
+
+15
+00:01:02,350 --> 00:01:04,745
+Why isn't more context always better?
+
+16
+00:01:05,095 --> 00:01:06,152
+First, cost.
+
+17
+00:01:06,502 --> 00:01:12,260
+You pay for every input token, and an
+agent loop sends the context again on every
+
+18
+00:01:12,260 --> 00:01:12,616
+step.
+
+19
+00:01:13,216 --> 00:01:14,403
+Second, speed.
+
+20
+00:01:14,753 --> 00:01:17,113
+Long inputs take longer to process.
+
+21
+00:01:17,714 --> 00:01:18,882
+Third, quality.
+
+22
+00:01:19,232 --> 00:01:24,914
+Important details get lost in a sea of
+irrelevant text, especially in the middle of
+
+23
+00:01:24,914 --> 00:01:25,873
+a long prompt.
+
+24
+00:01:26,473 --> 00:01:28,031
+And fourth, hard limits.
+
+25
+00:01:28,381 --> 00:01:32,811
+Past the model's context
+window, the request is simply rejected.
+
+26
+00:01:34,611 --> 00:01:35,920
+Two small helpers.
+
+27
+00:01:36,270 --> 00:01:42,154
+A rough token count, about four
+characters per token for English text, and the
+
+28
+00:01:42,154 --> 00:01:48,039
+worst-case cost of a call: the input
+tokens, plus the maximum number of output
+
+29
+00:01:48,039 --> 00:01:49,246
+tokens we allow.
+
+30
+00:01:49,596 --> 00:01:52,651
+Example prices, not a real price list.
+
+31
+00:01:53,251 --> 00:01:58,664
+trim keeps the start and the end of a
+large text, drops the middle, and says how
+
+32
+00:01:58,664 --> 00:02:02,589
+much was dropped, so the
+model knows something is missing.
+
+33
+00:02:02,939 --> 00:02:08,471
+The start and the end are where logs and
+documents usually keep the important parts:
+
+34
+00:02:08,471 --> 00:02:10,513
+the header and the final error.
+
+35
+00:02:11,113 --> 00:02:17,351
+A realistic tool result: one useful line
+at the top, four thousand lines of noise,
+
+36
+00:02:17,351 --> 00:02:20,165
+and the actual error at the very end.
+
+37
+00:02:20,765 --> 00:02:24,600
+We measure the tokens and the
+cost before and after trimming.
+
+38
+00:02:25,200 --> 00:02:27,696
+And a budget per request: one cent.
+
+39
+00:02:28,046 --> 00:02:30,405
+We send only if the worst case fits.
+
+40
+00:02:32,205 --> 00:02:37,755
+Before trimming: about thirteen thousand
+tokens, and almost five cents per call in
+
+41
+00:02:37,755 --> 00:02:38,771
+the worst case.
+
+42
+00:02:39,121 --> 00:02:43,135
+After: two hundred and
+twenty four tokens, under one cent.
+
+43
+00:02:43,485 --> 00:02:48,808
+And the trimmed text still has the order
+line at the start and the payment error at
+
+44
+00:02:48,808 --> 00:02:51,694
+the end, the only two
+lines the model needed.
+
+45
+00:02:52,044 --> 00:02:55,315
+The untrimmed request
+would be refused by the budget.
+
+46
+00:02:57,115 --> 00:03:00,437
+The four-characters rule
+is fine for a quick estimate.
+
+47
+00:03:00,787 --> 00:03:03,152
+For exact numbers, ask the provider.
+
+48
+00:03:03,502 --> 00:03:08,629
+Here's the Anthropic token counting
+endpoint, as a sketch that needs a key.
+
+49
+00:03:08,979 --> 00:03:14,594
+OpenAI models are usually counted
+locally with the tiktoken package.
+
+50
+00:03:15,194 --> 00:03:20,066
+You pass the same model, system
+prompt, and messages as a real call.
+
+51
+00:03:20,416 --> 00:03:22,744
+Nothing is generated, so it's fast.
+
+52
+00:03:23,344 --> 00:03:25,628
+And you get the exact input tokens.
+
+53
+00:03:25,978 --> 00:03:31,717
+Now you can decide before you pay:
+trim, route to a smaller model, or refuse.
+
+54
+00:03:33,517 --> 00:03:34,531
+Next, order.
+
+55
+00:03:34,881 --> 00:03:39,140
+Models pay most attention to the
+beginning and the end of the input.
+
+56
+00:03:39,490 --> 00:03:44,883
+So put the instructions first, the most
+relevant documents next, and the question
+
+57
+00:03:44,883 --> 00:03:48,745
+last, right where the model
+will read it before answering.
+
+58
+00:03:49,095 --> 00:03:54,075
+This function, from the project,
+builds a prompt that way, and stops adding
+
+59
+00:03:54,075 --> 00:03:56,731
+documents when the token budget is full.
+
+60
+00:03:57,331 --> 00:04:02,651
+The header with the instructions goes
+first, the question goes last, and we count
+
+61
+00:04:02,651 --> 00:04:04,819
+both before adding anything else.
+
+62
+00:04:05,419 --> 00:04:08,811
+Documents arrive
+sorted, most relevant first.
+
+63
+00:04:09,161 --> 00:04:12,378
+We add them one by one
+while they fit in the budget.
+
+64
+00:04:12,978 --> 00:04:18,364
+When the next one doesn't fit, we add a
+note saying how many less relevant documents
+
+65
+00:04:18,364 --> 00:04:19,902
+were left out, and stop.
+
+66
+00:04:20,252 --> 00:04:24,155
+The model knows the context
+is partial, instead of guessing.
+
+67
+00:04:25,955 --> 00:04:27,112
+Pause and try.
+
+68
+00:04:27,462 --> 00:04:31,810
+Change the trim size to
+twenty tokens, then to two thousand.
+
+69
+00:04:32,160 --> 00:04:35,787
+What happens to the cost,
+and is the error line still kept?
+
+70
+00:04:36,387 --> 00:04:37,775
+Predict, then run it.
+
+71
+00:04:44,575 --> 00:04:45,806
+Here's a checklist.
+
+72
+00:04:46,156 --> 00:04:49,819
+Measure tokens, and the
+worst-case cost, before every call.
+
+73
+00:04:50,419 --> 00:04:56,712
+Trim large tool results, and summarise
+old conversation turns, as you did in the
+
+74
+00:04:56,712 --> 00:04:57,814
+memory module.
+
+75
+00:04:58,414 --> 00:05:02,560
+Retrieve only the relevant
+documents, most relevant first.
+
+76
+00:05:02,910 --> 00:05:04,368
+That's the RAG module.
+
+77
+00:05:04,968 --> 00:05:09,416
+Put stable content first, for
+prompt caching, and the question last.
+
+78
+00:05:10,016 --> 00:05:15,219
+And keep a token and cost budget per
+request, and for each whole agent run.
+
+79
+00:05:17,019 --> 00:05:18,160
+Interview corner.
+
+80
+00:05:18,510 --> 00:05:20,789
+First: what is context engineering?
+
+81
+00:05:23,389 --> 00:05:28,931
+Deciding what goes into the model's
+input, in what order, and what's left out:
+
+82
+00:05:28,931 --> 00:05:34,828
+instructions, retrieved documents,
+memory, and tool results, all within a token and
+
+83
+00:05:34,828 --> 00:05:35,680
+cost budget.
+
+84
+00:05:36,030 --> 00:05:38,468
+The trap: thinking
+it's just prompt wording.
+
+85
+00:05:38,818 --> 00:05:41,535
+Most of it is
+selecting and trimming content.
+
+86
+00:05:42,135 --> 00:05:45,897
+Second: a tool returns
+fifty thousand tokens of logs.
+
+87
+00:05:46,247 --> 00:05:47,313
+What do you do?
+
+88
+00:05:49,913 --> 00:05:51,275
+Never pass it whole.
+
+89
+00:05:51,625 --> 00:05:57,848
+Filter it in code, for example errors
+only or the last lines, trim it, or summarise
+
+90
+00:05:57,848 --> 00:06:00,847
+it, and tell the model what was removed.
+
+91
+00:06:01,197 --> 00:06:07,254
+The trap: relying on a big context
+window, and paying for those tokens on every step
+
+92
+00:06:07,254 --> 00:06:08,119
+of the loop.
+
+93
+00:06:08,719 --> 00:06:12,318
+Third: how do you stop an
+agent run from costing too much?
+
+94
+00:06:14,918 --> 00:06:20,451
+Estimate the worst-case cost before each
+call, keep a running total, and refuse or
+
+95
+00:06:20,451 --> 00:06:24,365
+downgrade calls that would
+exceed the budget for that run.
+
+96
+00:06:24,715 --> 00:06:28,139
+The trap: only looking at
+the bill at the end of the month.
+
+97
+00:06:29,939 --> 00:06:31,045
+Practice time.
+
+98
+00:06:31,645 --> 00:06:37,395
+First: roughly how many tokens is ten
+thousand characters of English text, and what
+
+99
+00:06:37,395 --> 00:06:41,206
+does it cost at three
+dollars per million input tokens?
+
+100
+00:06:41,806 --> 00:06:47,011
+Second: write an errors only function
+that keeps only the log lines containing
+
+101
+00:06:47,011 --> 00:06:47,412
+ERROR.
+
+102
+00:06:48,012 --> 00:06:53,668
+Third: add a running total across
+calls, and refuse once the total would pass two
+
+103
+00:06:53,668 --> 00:06:54,087
+cents.
+
+104
+00:06:54,687 --> 00:07:00,354
+And a scenario: answers got worse after
+you added thirty documents to every prompt.
+
+105
+00:07:00,704 --> 00:07:02,398
+Why, and what would you change?
+
+106
+00:07:10,198 --> 00:07:11,056
+Quick check.
+
+107
+00:07:11,407 --> 00:07:15,537
+Where should the user's question
+go in a long prompt with documents?
+
+108
+00:07:21,737 --> 00:07:23,534
+Last, after the documents.
+
+109
+00:07:25,334 --> 00:07:26,513
+Second question.
+
+110
+00:07:26,863 --> 00:07:28,997
+What's the worst-case cost of a call?
+
+111
+00:07:35,197 --> 00:07:41,419
+Input tokens times the input price, plus
+the maximum output tokens times the output
+
+112
+00:07:41,419 --> 00:07:41,869
+price.
+
+113
+00:07:43,669 --> 00:07:47,905
+More context costs more, is
+slower, and can make answers worse.
+
+114
+00:07:48,505 --> 00:07:52,162
+Count tokens and the
+worst-case cost before every call.
+
+115
+00:07:52,762 --> 00:07:57,176
+Trim tool results, and put
+instructions first and the question last.
+
+116
+00:07:57,776 --> 00:08:00,382
+And keep budgets per request, and per run.
+
+117
+00:08:00,982 --> 00:08:02,745
+That's every piece of the toolkit.
+
+118
+00:08:03,095 --> 00:08:08,839
+In the next two lessons, we build the
+project: the Resilient API Agent, with all of
+
+119
+00:08:08,839 --> 00:08:09,670
+it together.
+
+120
+00:08:11,470 --> 00:08:12,728
+That's lesson eight.
+
+121
+00:08:13,078 --> 00:08:14,554
+See you in the project.

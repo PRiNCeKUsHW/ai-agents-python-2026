@@ -13,3 +13,4 @@ __pycache__/
 .mypy_cache/
 .env
 shared/sfx/*.wav
+modules/*/parts/*.mp4

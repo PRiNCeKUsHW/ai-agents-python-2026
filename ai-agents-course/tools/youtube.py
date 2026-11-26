@@ -266,6 +266,19 @@ def stamp(t):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
+def spaced(chapters):
+    """YouTube needs chapters at least 10 s apart. A lesson's opening chapter wins over the
+    short "Next up" chapter just before it, so every lesson keeps its own heading."""
+    kept = []
+    for t, title, start in chapters:
+        if kept and t - kept[-1][0] < 10:
+            if start and not kept[-1][2] and len(kept) > 1 and t - kept[-2][0] >= 10:
+                kept[-1] = (t, title, start)
+            continue
+        kept.append((t, title, start))
+    return [f"{stamp(t)} {title}" for t, title, _ in kept]
+
+
 def two_parts(m, info, lessons, datas, src):
     """The module as uploaded in parts: each part's chapters start at 00:00."""
     parts = info.get("parts")
@@ -279,14 +292,13 @@ def two_parts(m, info, lessons, datas, src):
     out = [f"## Uploaded in {words.get(len(parts), len(parts))} parts", ""]
     bank = src.replace("/tree/", "/blob/") + "/QUESTIONS.md"
     for k, part in enumerate(parts, 1):
-        t, yt, last = 0.0, [], -99.0
+        t, chs = 0.0, []
         for n in part["lessons"]:
             d = datas[n]
             for c in d["chapters"]:
-                if t + c["t"] - last >= 10:
-                    yt.append(f"{stamp(t + c['t'])} " + (f"L{n} {d['title']}" if c["t"] == 0 else c["title"]))
-                    last = t + c["t"]
+                chs.append((t + c["t"], f"L{n} {d['title']}" if c["t"] == 0 else c["title"], c["t"] == 0))
             t += d["durationInFrames"] / d["fps"]
+        yt = spaced(chs)
         first, final = part["lessons"][0], part["lessons"][-1]
         span = f"Lesson {first}" if first == final else f"Lessons {first}–{final}"
         title = f"AI Agents with Python 2026 · Module {m} (Part {k}/{len(parts)}): {part['title']}"
@@ -329,13 +341,9 @@ def main(m):
     for n in lessons:
         d = datas[n]
         for c in d["chapters"]:
-            chapters.append((total + c["t"], f"L{n} {d['title']}" if c["t"] == 0 else c["title"]))
+            chapters.append((total + c["t"], f"L{n} {d['title']}" if c["t"] == 0 else c["title"], c["t"] == 0))
         total += d["durationInFrames"] / d["fps"]
-    yt, last = [], -99.0
-    for t, title in chapters:
-        if t - last >= 10:
-            yt.append(f"{stamp(t)} {title}")
-            last = t
+    yt = spaced(chapters)
     out += [f"## Full module video (`renders/module-{m:02d}-full.mp4`)", "",
             "**Title**", "", f"AI Agents with Python 2026 · Module {m}: {info['title']} (Full Module + Project)"
             + (" | Hinglish" if hinglish else ""), "",

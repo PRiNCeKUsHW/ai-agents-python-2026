@@ -1,0 +1,524 @@
+1
+00:00:00,900 --> 00:00:05,105
+So far, every request in this
+module went to the same model.
+
+2
+00:00:05,455 --> 00:00:11,086
+But "translate hello into Hindi" and
+"compare two database designs" are very
+
+3
+00:00:11,086 --> 00:00:12,198
+different jobs.
+
+4
+00:00:12,548 --> 00:00:15,457
+Sending both to your
+biggest model wastes money.
+
+5
+00:00:15,807 --> 00:00:19,214
+Sending both to your
+smallest model loses quality.
+
+6
+00:00:19,564 --> 00:00:23,222
+In this lesson, you'll route
+each request to the right model.
+
+7
+00:00:25,022 --> 00:00:30,284
+You will be able to compare small and
+large models on cost, speed, and quality.
+
+8
+00:00:30,884 --> 00:00:33,204
+Route requests by task complexity.
+
+9
+00:00:33,804 --> 00:00:37,405
+Escalate to a larger
+model only when a check fails.
+
+10
+00:00:38,005 --> 00:00:42,459
+And choose models using your
+own test cases, not a leaderboard.
+
+11
+00:00:44,259 --> 00:00:45,669
+Think of a hospital.
+
+12
+00:00:46,019 --> 00:00:48,604
+Not every patient sees the senior surgeon.
+
+13
+00:00:48,954 --> 00:00:52,317
+A nurse handles most
+cases, quickly and cheaply.
+
+14
+00:00:52,667 --> 00:00:58,275
+When a case is clearly hard, or the
+first check finds a problem, the patient is
+
+15
+00:00:58,275 --> 00:01:00,120
+escalated to a specialist.
+
+16
+00:01:00,470 --> 00:01:01,820
+That's model routing.
+
+17
+00:01:03,620 --> 00:01:08,790
+Small models are much cheaper per
+token, often five to twenty times cheaper.
+
+18
+00:01:09,390 --> 00:01:10,472
+They're faster.
+
+19
+00:01:11,072 --> 00:01:16,012
+They're great at short, clear tasks:
+classify, extract, rewrite, translate.
+
+20
+00:01:16,362 --> 00:01:22,026
+Large models are better at reasoning,
+planning, long or messy inputs, and tricky
+
+21
+00:01:22,026 --> 00:01:22,380
+code.
+
+22
+00:01:22,980 --> 00:01:28,505
+The risk with small models is more
+mistakes on hard tasks, like broken JSON.
+
+23
+00:01:28,855 --> 00:01:32,852
+The risk with large models is
+paying for power you don't need.
+
+24
+00:01:33,452 --> 00:01:37,178
+The exact gap between
+models changes every few months.
+
+25
+00:01:37,529 --> 00:01:42,117
+That's why the last part of this
+lesson is about measuring it yourself.
+
+26
+00:01:43,917 --> 00:01:45,047
+Here's the plan.
+
+27
+00:01:45,647 --> 00:01:47,971
+A router looks at each request first.
+
+28
+00:01:48,321 --> 00:01:52,975
+It must be cheap: a few rules,
+not another expensive model call.
+
+29
+00:01:53,575 --> 00:01:56,989
+Clearly hard requests go
+straight to the large model.
+
+30
+00:01:57,339 --> 00:01:59,700
+Everything else goes to the small model.
+
+31
+00:02:00,300 --> 00:02:02,376
+The small model's answer is checked.
+
+32
+00:02:02,726 --> 00:02:04,197
+Is it valid JSON?
+
+33
+00:02:04,547 --> 00:02:06,277
+Are the required fields there?
+
+34
+00:02:06,627 --> 00:02:09,023
+If yes, we're done, at the low price.
+
+35
+00:02:09,623 --> 00:02:14,653
+If the check fails, we escalate: the
+same request goes to the large model.
+
+36
+00:02:15,003 --> 00:02:18,351
+You pay extra only for the
+requests that really needed it.
+
+37
+00:02:20,151 --> 00:02:25,369
+Here it is in code, with fake models
+that give fixed answers, so the run is
+
+38
+00:02:25,369 --> 00:02:26,135
+repeatable.
+
+39
+00:02:26,735 --> 00:02:33,270
+Example prices per call, not real ones,
+and a few words that usually signal a hard
+
+40
+00:02:33,270 --> 00:02:33,668
+task.
+
+41
+00:02:34,268 --> 00:02:40,247
+The router is one line: a long request,
+or one containing a hard word, goes to the
+
+42
+00:02:40,247 --> 00:02:41,122
+large model.
+
+43
+00:02:41,472 --> 00:02:42,845
+Everything else, small.
+
+44
+00:02:43,445 --> 00:02:44,666
+The fake models.
+
+45
+00:02:45,016 --> 00:02:48,789
+To make the point, the small
+model breaks the JSON format.
+
+46
+00:02:49,389 --> 00:02:55,859
+The check is simple and cheap: if the
+task asks for JSON, the answer must look like
+
+47
+00:02:55,859 --> 00:02:56,950
+a JSON object.
+
+48
+00:02:57,550 --> 00:03:02,609
+And the loop: route, call, check,
+escalate if the check fails, and add up the cost.
+
+49
+00:03:04,409 --> 00:03:08,105
+Translate and the
+multiplication go to the small model.
+
+50
+00:03:08,455 --> 00:03:10,549
+Compare goes straight to the large one.
+
+51
+00:03:10,899 --> 00:03:16,935
+The JSON task fails the check on small,
+and is escalated, so it costs small plus
+
+52
+00:03:16,935 --> 00:03:17,388
+large.
+
+53
+00:03:17,738 --> 00:03:23,212
+In total, about half the cost of
+sending everything to the large model, with the
+
+54
+00:03:23,212 --> 00:03:25,129
+same quality on these tasks.
+
+55
+00:03:26,929 --> 00:03:28,085
+Pause and try.
+
+56
+00:03:28,435 --> 00:03:33,333
+Add two tasks: plan a five-day
+trip, and return the order as JSON.
+
+57
+00:03:33,683 --> 00:03:36,776
+Predict the route and the
+cost of each, then run it.
+
+58
+00:03:37,376 --> 00:03:38,764
+Predict, then run it.
+
+59
+00:03:45,564 --> 00:03:47,912
+How do you know
+which model is good enough?
+
+60
+00:03:48,262 --> 00:03:50,076
+Not from a public leaderboard.
+
+61
+00:03:50,426 --> 00:03:53,234
+Those test general skills, not your task.
+
+62
+00:03:53,584 --> 00:03:55,971
+You measure, with your own test cases.
+
+63
+00:03:56,571 --> 00:04:01,995
+Start with a small set of real examples
+from your own product, each with a known
+
+64
+00:04:01,995 --> 00:04:02,809
+good answer.
+
+65
+00:04:03,159 --> 00:04:03,976
+Eight here.
+
+66
+00:04:04,326 --> 00:04:06,478
+In practice, twenty to a hundred.
+
+67
+00:04:07,078 --> 00:04:11,476
+Run every model on every case
+and record which ones it got right.
+
+68
+00:04:11,826 --> 00:04:14,520
+These results are fake
+and fixed for the demo.
+
+69
+00:04:14,870 --> 00:04:18,203
+In the testing module,
+you'll automate this properly.
+
+70
+00:04:18,803 --> 00:04:24,420
+Then print quality, the share of cases
+passed, next to the cost per thousand calls,
+
+71
+00:04:24,420 --> 00:04:26,924
+and list where the small model fails.
+
+72
+00:04:28,724 --> 00:04:33,740
+The small model passes half the
+cases at twenty cents per thousand calls.
+
+73
+00:04:34,090 --> 00:04:38,034
+The large model passes eighty
+eight percent, at three dollars.
+
+74
+00:04:38,384 --> 00:04:44,781
+And now you know exactly where small
+fails: SQL, maths, JSON, and long contracts.
+
+75
+00:04:45,131 --> 00:04:49,267
+So route those to the large
+model, and keep the rest on small.
+
+76
+00:04:51,067 --> 00:04:52,208
+Interview corner.
+
+77
+00:04:52,558 --> 00:04:56,807
+First: how do you reduce L L
+M cost without losing quality?
+
+78
+00:04:59,407 --> 00:05:05,162
+Route easy requests to a smaller
+model, escalate to the large model only when a
+
+79
+00:05:05,162 --> 00:05:09,825
+cheap check fails, cache
+repeated answers, and trim the context.
+
+80
+00:05:10,175 --> 00:05:13,884
+And prove quality holds,
+with your own evaluation set.
+
+81
+00:05:14,234 --> 00:05:18,144
+The trap: switching everything
+to the cheapest model and hoping.
+
+82
+00:05:18,744 --> 00:05:22,372
+Second: why not use
+another L L M call as the router?
+
+83
+00:05:24,972 --> 00:05:29,383
+You can, but it adds latency
+and cost to every single request.
+
+84
+00:05:29,733 --> 00:05:35,463
+Start with cheap rules, like length,
+keywords, or task type, and only use a small
+
+85
+00:05:35,463 --> 00:05:38,930
+classifier model if the
+rules aren't good enough.
+
+86
+00:05:39,280 --> 00:05:42,354
+The trap: a router that
+costs more than it saves.
+
+87
+00:05:42,954 --> 00:05:46,735
+Third: what is an escalation
+check, and what makes a good one?
+
+88
+00:05:49,335 --> 00:05:53,115
+A fast, deterministic test
+of the small model's answer.
+
+89
+00:05:53,465 --> 00:05:58,185
+Valid JSON, required fields,
+values in range, a cited source.
+
+90
+00:05:58,535 --> 00:06:01,672
+It must be cheap, and
+catch the common failures.
+
+91
+00:06:02,022 --> 00:06:06,306
+The trap: a check that always
+passes, so nothing ever escalates.
+
+92
+00:06:08,106 --> 00:06:09,212
+Practice time.
+
+93
+00:06:09,812 --> 00:06:12,828
+First: add the word
+explain to the hard words.
+
+94
+00:06:13,178 --> 00:06:14,760
+Which tasks change route?
+
+95
+00:06:15,360 --> 00:06:19,468
+Second: make the check also
+require a summary key in the JSON.
+
+96
+00:06:20,068 --> 00:06:25,606
+Third: in compare models, compute the
+cost if you route each case to small when
+
+97
+00:06:25,606 --> 00:06:28,199
+small passes it, and large otherwise.
+
+98
+00:06:28,799 --> 00:06:32,816
+And a scenario: seventy
+percent of requests get escalated.
+
+99
+00:06:33,166 --> 00:06:35,812
+What does that tell you,
+and what would you change?
+
+100
+00:06:43,612 --> 00:06:44,470
+Quick check.
+
+101
+00:06:44,820 --> 00:06:48,075
+When should a request be
+escalated to the large model?
+
+102
+00:06:54,275 --> 00:06:59,032
+When the router says it's hard, or
+when the small model's answer fails a check.
+
+103
+00:07:00,832 --> 00:07:02,011
+Second question.
+
+104
+00:07:02,361 --> 00:07:06,435
+What's the best way to decide
+if a smaller model is good enough?
+
+105
+00:07:12,635 --> 00:07:16,634
+Run it on your own test
+cases, and compare quality and cost.
+
+106
+00:07:18,434 --> 00:07:20,617
+Small models are cheap and fast.
+
+107
+00:07:20,967 --> 00:07:23,814
+Large models are stronger on hard tasks.
+
+108
+00:07:24,414 --> 00:07:27,432
+A cheap router picks
+the model for each request.
+
+109
+00:07:28,032 --> 00:07:30,491
+Escalate only when a fast check fails.
+
+110
+00:07:31,091 --> 00:07:34,843
+And decide with your own
+test cases, not leaderboards.
+
+111
+00:07:35,443 --> 00:07:39,051
+Next: the cheapest call of
+all is the one you don't make.
+
+112
+00:07:39,401 --> 00:07:40,164
+Caching.
+
+113
+00:07:41,964 --> 00:07:43,212
+That's lesson six.
+
+114
+00:07:43,562 --> 00:07:45,095
+See you in the next one.

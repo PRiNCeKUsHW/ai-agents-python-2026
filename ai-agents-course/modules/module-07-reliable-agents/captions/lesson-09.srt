@@ -1,0 +1,597 @@
+1
+00:00:00,900 --> 00:00:01,932
+Time to build.
+
+2
+00:00:02,282 --> 00:00:08,305
+Over the next two lessons, you'll put
+every piece of this module into one project:
+
+3
+00:00:08,305 --> 00:00:14,107
+the Resilient API Agent, a client that
+keeps answering when providers fail, and
+
+4
+00:00:14,107 --> 00:00:16,017
+keeps costs under control.
+
+5
+00:00:16,367 --> 00:00:21,645
+In this lesson: project setup with uv,
+the errors, the providers, retries, the
+
+6
+00:00:21,645 --> 00:00:24,351
+circuit breaker, and the fallback chain.
+
+7
+00:00:26,151 --> 00:00:28,018
+Here's what the client must do.
+
+8
+00:00:28,618 --> 00:00:32,991
+Survive rate limits, server
+errors and timeouts, with retries.
+
+9
+00:00:33,591 --> 00:00:38,352
+Stop calling a provider that is
+down, with a circuit breaker for each one.
+
+10
+00:00:38,952 --> 00:00:43,098
+Fall back through a chain of
+providers, ending with a local model.
+
+11
+00:00:43,698 --> 00:00:48,245
+Route easy work to a small
+model, and escalate when a check fails.
+
+12
+00:00:48,845 --> 00:00:53,404
+Cache repeated answers, and refuse
+any call that could break the budget.
+
+13
+00:00:54,004 --> 00:00:59,265
+And trace every attempt, with tests
+that run offline in a fraction of a second.
+
+14
+00:01:01,065 --> 00:01:07,244
+The project is a package called resilient
+agent, with one small module per idea from
+
+15
+00:01:07,244 --> 00:01:08,126
+this module.
+
+16
+00:01:08,726 --> 00:01:14,896
+At the centre, agent dot py holds the
+ResilientClient, with one main method: ask.
+
+17
+00:01:15,246 --> 00:01:19,182
+The command line uses it
+to replay failure scenarios.
+
+18
+00:01:19,782 --> 00:01:25,730
+Around it, one module per idea: the
+router, the cache, retries, the breaker, and the
+
+19
+00:01:25,730 --> 00:01:26,439
+providers.
+
+20
+00:01:27,039 --> 00:01:29,220
+Tracing writes one line per event.
+
+21
+00:01:29,570 --> 00:01:34,711
+And a few shared building blocks: the
+errors, the data models, a clock you can
+
+22
+00:01:34,711 --> 00:01:38,071
+control, and the context
+helpers from lesson eight.
+
+23
+00:01:38,421 --> 00:01:39,551
+No framework.
+
+24
+00:01:39,901 --> 00:01:42,678
+About four hundred lines of plain Python.
+
+25
+00:01:44,478 --> 00:01:45,509
+First, setup.
+
+26
+00:01:45,859 --> 00:01:51,884
+In Module zero you created virtual
+environments with python dash m venv, and
+
+27
+00:01:51,884 --> 00:01:54,104
+installed packages with pip.
+
+28
+00:01:54,454 --> 00:02:00,903
+From this module on, we use uv. uv
+does the same jobs, create the environment,
+
+29
+00:02:00,903 --> 00:02:04,872
+install packages, and
+run commands, in one tool.
+
+30
+00:02:05,222 --> 00:02:10,765
+It's much faster, and it records
+exact versions in a lock file automatically.
+
+31
+00:02:12,565 --> 00:02:17,612
+Install uv once, following the
+official instructions for your system.
+
+32
+00:02:17,962 --> 00:02:19,337
+Then check the version.
+
+33
+00:02:19,937 --> 00:02:26,725
+uv init creates a new project folder
+with a pyproject dot toml file, which replaces
+
+34
+00:02:26,725 --> 00:02:32,041
+requirements dot txt, plus a
+starter script and a git repository.
+
+35
+00:02:32,641 --> 00:02:39,304
+uv add installs a package and records it
+in pyproject dot toml and in the lock file,
+
+36
+00:02:39,304 --> 00:02:40,256
+in one step.
+
+37
+00:02:40,606 --> 00:02:43,947
+It even created the
+virtual environment for us.
+
+38
+00:02:44,297 --> 00:02:45,846
+No activate needed.
+
+39
+00:02:46,446 --> 00:02:50,821
+And uv run runs a command
+inside the project's environment.
+
+40
+00:02:51,171 --> 00:02:53,988
+That's the whole workflow: init, add, run.
+
+41
+00:02:55,788 --> 00:02:58,144
+Here's our project's pyproject file.
+
+42
+00:02:58,494 --> 00:03:01,404
+Notice: no runtime dependencies at all.
+
+43
+00:03:01,754 --> 00:03:04,148
+The resilient client is plain Python.
+
+44
+00:03:04,498 --> 00:03:09,348
+Real provider SDKs plug in
+through the adapters from lesson five.
+
+45
+00:03:09,948 --> 00:03:15,724
+The development tools, pytest and
+mypy, are in a dependency group, with pinned
+
+46
+00:03:15,724 --> 00:03:16,391
+versions.
+
+47
+00:03:16,991 --> 00:03:19,612
+And pytest's settings
+live in the same file.
+
+48
+00:03:21,412 --> 00:03:27,521
+On a fresh clone, uv sync creates the
+environment and installs exactly the versions
+
+49
+00:03:27,521 --> 00:03:28,773
+in the lock file.
+
+50
+00:03:29,123 --> 00:03:33,200
+Eleven packages in a few
+milliseconds, thanks to uv's cache.
+
+51
+00:03:33,800 --> 00:03:40,189
+And uv run pytest runs the whole test
+suite: fifty one tests, all passing, in about
+
+52
+00:03:40,189 --> 00:03:41,729
+a tenth of a second.
+
+53
+00:03:42,079 --> 00:03:46,966
+Fast tests, because nothing
+touches a network or waits for real time.
+
+54
+00:03:48,766 --> 00:03:53,405
+Every failure is a ProviderError,
+which remembers the provider's name.
+
+55
+00:03:53,755 --> 00:03:58,096
+A class attribute, retryable,
+says whether trying again can help.
+
+56
+00:03:58,446 --> 00:03:59,782
+False by default.
+
+57
+00:04:00,382 --> 00:04:06,301
+RateLimited is retryable, and carries
+the retry after value the provider sent, if
+
+58
+00:04:06,301 --> 00:04:06,593
+any.
+
+59
+00:04:07,193 --> 00:04:10,122
+Timeout and ServerError are retryable too.
+
+60
+00:04:10,472 --> 00:04:12,606
+BadRequest, further down, is not.
+
+61
+00:04:12,956 --> 00:04:18,208
+The rest of the code just checks err
+dot retryable, and never needs to know which
+
+62
+00:04:18,208 --> 00:04:19,245
+provider failed.
+
+63
+00:04:21,045 --> 00:04:27,774
+The ModelClient protocol from lesson
+five, now async, taking a request and returning
+
+64
+00:04:27,774 --> 00:04:28,415
+a reply.
+
+65
+00:04:29,015 --> 00:04:34,732
+error from status maps any
+provider's HTTP status to one of our errors.
+
+66
+00:04:35,082 --> 00:04:39,435
+Real adapters call this with
+the status they get from their SDK.
+
+67
+00:04:40,035 --> 00:04:41,376
+And the fake provider.
+
+68
+00:04:41,726 --> 00:04:47,350
+It's not a model: it has a script of
+outcomes, one per call, like four twenty-nine,
+
+69
+00:04:47,350 --> 00:04:49,111
+five oh three, or timeout.
+
+70
+00:04:49,461 --> 00:04:52,493
+After the script runs
+out, it answers normally.
+
+71
+00:04:52,843 --> 00:04:57,209
+That makes every outage in the
+demos and tests exactly repeatable.
+
+72
+00:04:57,809 --> 00:05:04,003
+Each call takes the next outcome, waits
+on the clock, and raises the matching error,
+
+73
+00:05:04,003 --> 00:05:08,869
+exactly as a real adapter would
+after mapping its SDK's exception.
+
+74
+00:05:10,669 --> 00:05:15,182
+One small trick makes the whole
+project testable: a clock object.
+
+75
+00:05:15,532 --> 00:05:20,570
+The real clock uses monotonic
+time, and a real asyncio sleep.
+
+76
+00:05:21,170 --> 00:05:24,631
+The fake clock just moves
+its time forward when you sleep.
+
+77
+00:05:24,981 --> 00:05:30,745
+A thirty-second backoff takes no time at
+all, and every run prints the same numbers.
+
+78
+00:05:31,095 --> 00:05:35,748
+This is the injected clock idea
+from lesson four, used everywhere.
+
+79
+00:05:37,548 --> 00:05:43,297
+The retry policy: four attempts, a base
+of half a second, a cap of eight seconds,
+
+80
+00:05:43,297 --> 00:05:47,982
+and the longest retry after
+we're willing to wait, thirty seconds.
+
+81
+00:05:48,582 --> 00:05:52,228
+Backoff with full
+jitter, exactly as in lesson two.
+
+82
+00:05:52,828 --> 00:05:54,868
+call with retry tries the call.
+
+83
+00:05:55,218 --> 00:06:00,439
+If the error isn't retryable, or
+this was the last attempt, it re-raises.
+
+84
+00:06:01,039 --> 00:06:05,174
+For a rate limit with retry
+after, the provider's wait wins.
+
+85
+00:06:05,524 --> 00:06:10,798
+If it's longer than thirty seconds, we
+give up on this provider, so the chain can
+
+86
+00:06:10,798 --> 00:06:13,532
+fall back instead of making the user wait.
+
+87
+00:06:14,132 --> 00:06:19,132
+Then it reports the retry, for
+tracing, and sleeps on the injected clock.
+
+88
+00:06:20,932 --> 00:06:26,306
+The breaker is the one from lesson
+four, now reading time from the clock object.
+
+89
+00:06:26,656 --> 00:06:30,344
+The state is computed:
+closed, open, or half-open.
+
+90
+00:06:30,944 --> 00:06:36,560
+before call raises CircuitOpen right
+away when the breaker is open, saying how many
+
+91
+00:06:36,560 --> 00:06:37,711
+seconds are left.
+
+92
+00:06:38,311 --> 00:06:42,608
+And record success and record
+failure work exactly as before.
+
+93
+00:06:44,408 --> 00:06:49,721
+Now the heart of part one: the fallback
+chain, in the client's call tier method.
+
+94
+00:06:50,321 --> 00:06:54,061
+For each provider in the
+tier, we ask its breaker first.
+
+95
+00:06:54,411 --> 00:06:58,323
+If it's open, we record a
+skip, and move on without calling.
+
+96
+00:06:58,923 --> 00:07:04,123
+Then we reserve budget, which is the
+next lesson, and make the call with retries.
+
+97
+00:07:04,473 --> 00:07:06,909
+Every retry becomes a trace event.
+
+98
+00:07:07,509 --> 00:07:12,821
+If the provider still fails after its
+retries, we tell the breaker, record a
+
+99
+00:07:12,821 --> 00:07:16,666
+fallback event, and try
+the next provider in the chain.
+
+100
+00:07:17,266 --> 00:07:21,174
+On success, we reset the
+breaker, add the cost, and trace it.
+
+101
+00:07:21,524 --> 00:07:27,504
+And if every provider failed, we raise
+AllProvidersFailed, with every error inside.
+
+102
+00:07:28,104 --> 00:07:34,037
+And one call means: a timeout around
+the provider, with asyncio's timeout error
+
+103
+00:07:34,037 --> 00:07:37,642
+turned into our own
+Timeout, which is retryable.
+
+104
+00:07:39,442 --> 00:07:40,380
+Let's run it.
+
+105
+00:07:40,730 --> 00:07:46,290
+The rate limit scenario: the primary
+provider sends two four twenty-nines, the
+
+106
+00:07:46,290 --> 00:07:48,857
+second with retry after two seconds.
+
+107
+00:07:49,207 --> 00:07:54,648
+The client retries with a short jittered
+wait, then waits the full two seconds the
+
+108
+00:07:54,648 --> 00:07:57,302
+provider asked for, and gets the answer.
+
+109
+00:07:57,652 --> 00:08:00,498
+Simulated time: under three seconds.
+
+110
+00:08:01,098 --> 00:08:02,266
+Now an outage.
+
+111
+00:08:02,616 --> 00:08:05,699
+The primary returns
+five oh three on every call.
+
+112
+00:08:06,049 --> 00:08:11,264
+The first request retries three
+times, falls back, and the backup answers.
+
+113
+00:08:11,614 --> 00:08:16,053
+By the third request, the breaker
+has seen three failures, and opens.
+
+114
+00:08:16,403 --> 00:08:21,401
+So the fourth request skips the
+primary instantly, with zero waiting, and goes
+
+115
+00:08:21,401 --> 00:08:22,875
+straight to the backup.
+
+116
+00:08:24,675 --> 00:08:25,832
+Pause and try.
+
+117
+00:08:26,182 --> 00:08:28,717
+Run the outage demo with a different seed.
+
+118
+00:08:29,067 --> 00:08:31,833
+Which numbers change,
+and which stay the same?
+
+119
+00:08:32,183 --> 00:08:32,823
+Why?
+
+120
+00:08:33,423 --> 00:08:34,811
+Predict, then run it.
+
+121
+00:08:41,611 --> 00:08:45,511
+uv gives us init, add,
+sync, and run, with a lock file.
+
+122
+00:08:46,111 --> 00:08:49,970
+One error set, where
+retryable decides what to retry.
+
+123
+00:08:50,570 --> 00:08:55,321
+A scripted fake provider and a
+fake clock make every outage repeatable.
+
+124
+00:08:55,921 --> 00:09:01,279
+And for each provider: check the
+breaker, call with retries, then fall back to the
+
+125
+00:09:01,279 --> 00:09:01,605
+next.
+
+126
+00:09:02,205 --> 00:09:07,919
+In part two: routing and escalation, the
+cache, the budget, tracing, the tests, and
+
+127
+00:09:07,919 --> 00:09:09,227
+the module wrap-up.
+
+128
+00:09:11,027 --> 00:09:12,128
+That's part one.
+
+129
+00:09:12,478 --> 00:09:13,912
+See you in part two.
