@@ -19,7 +19,7 @@ async def main() -> None:
     limit = asyncio.Semaphore(3)
     start = time.perf_counter()
     replies = await asyncio.gather(*(call_model(i, limit) for i in range(1, 11)))
-    print(len(replies), "replies, first:", replies[0], "last:", replies[-1])
+    print(f"{len(replies)} replies: {replies[0]} ... {replies[-1]}")
     print(f"at most {peak} calls at once, took {time.perf_counter() - start:.1f} s")
 
 

@@ -57,14 +57,14 @@ scenes:
     chapter: Three states
     heading: "The three states of a circuit breaker"
     nodes:
-      - {id: closed, label: CLOSED, sub: "calls go through · count failures", x: 300, y: 300, w: 380, h: 150, tone: teal}
-      - {id: open, label: OPEN, sub: "calls are skipped instantly", x: 1000, y: 120, w: 380, h: 150, tone: coral}
-      - {id: half, label: HALF-OPEN, sub: "after the reset time: one trial call", x: 1000, y: 500, w: 420, h: 150, tone: amber}
+      - {id: closed, label: CLOSED, sub: "calls go through · count failures", x: 300, y: 360, w: 380, h: 150, tone: teal}
+      - {id: open, label: OPEN, sub: "calls are skipped instantly", x: 900, y: 110, w: 380, h: 150, tone: coral}
+      - {id: half, label: HALF-OPEN, sub: "after the reset time: one trial call", x: 1500, y: 360, w: 420, h: 150, tone: amber}
     edges:
       - {from: closed, to: open, label: "N failures in a row"}
       - {from: open, to: half, label: "reset time passed"}
-      - {from: half, to: closed, label: "trial succeeds", bend: 0.2}
-      - {from: half, to: open, label: "trial fails", dashed: true, bend: 0.35}
+      - {from: half, to: closed, label: "trial succeeds", bend: -0.25}
+      - {from: half, to: open, label: "trial fails", dashed: true, bend: 0.3}
     say: >
       A circuit breaker has three states.
     steps:
