@@ -136,9 +136,55 @@ const SYNTAX_PYNB: Record<string, string> = {
   "": "#E4ECF8",
 };
 
+// Module 7 "Blueprint": an engineering drawing (deep navy paper, white grid, cyan lines), because the
+// module is about engineering agents to survive failures. Differs from Paper (light warm), Python
+// Notebook (light cool) and Terminal Night (near-black). Chosen 2026-11-26.
+const BLUEPRINT: typeof PAPER = {
+  ink: "#0E2A47",
+  ink2: "#0B2340",
+  surface: "#12355A",
+  surface2: "#173E66",
+  line: "#2D5A86",
+  text: "#EAF2FB",
+  muted: "#A9C1DA",
+  faint: "#7393B4",
+  teal: "#5FD3F3", // cyan: primary, the agent, success
+  amber: "#FFC857", // highlights, numbers, warnings
+  blue: "#8DB8FF", // information, data flow
+  violet: "#C3A6FF", // the model / LLM
+  coral: "#FF7A7A", // errors, failures
+  code: "#081C33",
+  codeHead: "#0F2A4A",
+  codeText: "#E6EEF8",
+  shadow: "rgba(0,0,0,0.35)",
+  codePrompt: "#5FD3F3",
+  codeOk: "#7EE0A1",
+  codeErr: "#FF8A8A",
+  codeWarn: "#FFC857",
+  codeMuted: "#A9C1DA",
+  codeFaint: "#6F8DB0",
+  codeCmd: "#FFFFFF",
+};
+
+const SYNTAX_BLUEPRINT: Record<string, string> = {
+  kw: "#FF9EC7",
+  con: "#FFC857",
+  str: "#A8E6A1",
+  num: "#FFC857",
+  com: "#7F9BBD",
+  fn: "#8DD8FF",
+  cls: "#FFD98A",
+  bi: "#8DB8FF",
+  dec: "#FF9EC7",
+  op: "#E6EEF8",
+  pun: "#B7C8DC",
+  "": "#E6EEF8",
+};
+
 export const THEMES: Record<number, { name: string; colors: typeof PAPER; syntax: Record<string, string> }> = {
   0: { name: "Terminal Night", colors: TERMINAL_NIGHT, syntax: SYNTAX_NIGHT },
   1: { name: "Python Notebook", colors: PYTHON_NOTEBOOK, syntax: SYNTAX_PYNB },
+  7: { name: "Blueprint", colors: BLUEPRINT, syntax: SYNTAX_BLUEPRINT },
 };
 const DEFAULT_THEME = { name: "Paper", colors: PAPER, syntax: SYNTAX_PAPER };
 
