@@ -145,6 +145,10 @@ Source of truth: `COURSE_MANIFEST.json` (update only with `tools/manifest.py`, a
 - `tools/youtube.py`: a lesson's opening chapter now replaces a "Next up" chapter less than 10 s before
   it, so every lesson keeps its heading in the chapter list.
 
+- 2026-11-27: videos (lessons, parts, full) uploaded by the learner; local video files, narration
+  audio and studio audio deleted (rebuild with `python tools/build_lesson.py 7 all`,
+  `python tools/module.py render 7` and the part join; the voice cache is kept).
+
 ## Next: Module 8: Model Context Protocol (MCP) (project: Restricted File Assistant MCP Server)
 
 All scripts follow `TEACHING_STYLE.md` (the learner's brief): What → Why → How → Where → Practice,
