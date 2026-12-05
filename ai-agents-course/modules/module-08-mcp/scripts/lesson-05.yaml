@@ -1,0 +1,254 @@
+module_title: Model Context Protocol (MCP)
+title: "Remote MCP Servers: HTTP Transport, OAuth Tokens, Scopes and Trust Boundaries"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 5
+    title: Remote MCP
+    subtitle: HTTP transport, OAuth tokens and scopes, and trust boundaries.
+    say: >
+      So far our servers ran on your own computer, started by the host. But many servers live on the network: a company's notes service, a ticket tracker, a database.
+      In this lesson we put an MCP server on H T T P, and protect it properly, with OAuth tokens, scopes, and clear trust boundaries.
+
+  - type: objectives
+    items:
+      - {text: "Explain when to use stdio and when to use HTTP", say: "By the end of this lesson, you will be able to explain when to use standard I O, and when to use H T T P."}
+      - {text: "Describe the OAuth roles, tokens and scopes in plain words", say: "Describe OAuth roles, tokens and scopes in plain words."}
+      - {text: "Protect a Python MCP server with bearer tokens and scopes", say: "Protect a Python MCP server with bearer tokens and scopes."}
+      - {text: "Draw the trust boundaries, and refuse tokens meant for others", say: "And draw the trust boundaries, including refusing tokens meant for another server."}
+
+  - type: compare
+    chapter: Local vs remote
+    heading: "Two transports, same messages"
+    left:
+      title: "stdio: a local subprocess"
+      tone: blue
+      label: local
+      items:
+        - "The host starts the server on your machine"
+        - "One user, your permissions, no network"
+        - "Trust comes from you installing it"
+    right:
+      title: "Streamable HTTP: a network service"
+      tone: teal
+      label: remote
+      items:
+        - "One endpoint, e.g. `https://notes.example.com/mcp`"
+        - "Many users and clients, run by someone else"
+        - "Every request must prove **who** and **what's allowed**"
+    steps:
+      - show: left
+        say: >
+          With standard I O, the host starts the server as a subprocess on your machine. One user, your permissions, no network. Trust comes from the fact that you installed it.
+      - show: right
+        say: >
+          With the H T T P transport, called streamable H T T P, the server is a web service with one endpoint, usually slash M C P. The JSON-RPC messages are exactly the same, sent as H T T P posts. But now anyone on the network can knock, so every request must prove who it is, and what it's allowed to do.
+
+  - type: callout
+    chapter: OAuth in plain words
+    kind: analogy
+    title: "A hotel key card"
+    body: "The front desk (**authorization server**) checks who you are and gives you a **key card** (**access token**). The card opens **only some doors** (**scopes**), only in **this hotel** (**audience**), and **expires**. The doors (**MCP server**) just check the card."
+    say: >
+      OAuth sounds scary, but think of a hotel key card. The front desk checks who you are, and gives you a card. That's the authorization server, and the access token.
+      The card only opens some doors, those are scopes. It only works in this hotel, that's the audience. And it expires. The doors themselves, our MCP server, never see your passport. They just check the card.
+
+  - type: diagram
+    heading: "Who does what in MCP authorization"
+    nodes:
+      - {id: user, label: You, sub: log in once, x: 150, y: 140, w: 200, tone: amber, shape: pill}
+      - {id: host, label: "Host / client", sub: "Claude, your agent", x: 520, y: 300, w: 300, tone: blue}
+      - {id: as, label: Authorization server, sub: "issues tokens", x: 520, y: 520, w: 340, tone: violet}
+      - {id: rs, label: MCP server, sub: "checks tokens", x: 1150, y: 300, w: 300, tone: teal}
+    edges:
+      - {from: user, to: host}
+      - {from: host, to: rs, label: "1. no token → 401"}
+      - {from: host, to: as, label: "2. log in, get token"}
+      - {from: rs, to: as, label: "trusts its signature"}
+    say: >
+      Here's the whole dance.
+    steps:
+      - show: [user, host, rs, "user->host", "host->rs"]
+        focus: [rs]
+        say: >
+          The client calls the MCP server without a token. The server answers four oh one, unauthorized, and points to a small metadata document: here's where you get tokens, and here are the scopes I understand.
+      - show: [as, "host->as"]
+        focus: [as]
+        say: >
+          The client sends you to the authorization server to log in, and comes back with an access token for this server.
+      - show: ["rs->as"]
+        focus: [host, rs]
+        caption: "The MCP server never sees your password: only a short-lived token"
+        say: >
+          Now every request carries the token in an authorization header. The MCP server checks it, and never sees your password.
+
+  - type: table
+    heading: "The words you need"
+    columns: [Word, Meaning, Example]
+    widths: [1, 2.2, 1.6]
+    rows:
+      - {cells: ["**Access token**", "a short-lived proof of permission, sent as `Authorization: Bearer ...`", "`eyJhbGci...` (often a JWT)"], say: "An access token is a short-lived proof of permission, sent in a bearer header."}
+      - {cells: ["**Scope**", "what the token may do", "`notes:read`, `notes:write`"], say: "A scope says what the token may do, like read notes, or write notes."}
+      - {cells: ["**Audience / resource**", "which server the token was made for", "`https://notes.example.com/mcp`"], say: "The audience, or resource, says which server the token was made for."}
+      - {cells: ["**401** vs **403**", "401: no valid token · 403: valid token, not enough scope", "missing token · reader tries to write"], say: "And four oh one means no valid token, while four oh three means a valid token that isn't allowed to do this."}
+
+  - type: code
+    chapter: A protected server
+    heading: "notes_http_server.py: tokens and scopes"
+    title: notes_http_server.py
+    file: source/lesson-05/notes_http_server.py
+    lines: "11-61"
+    steps:
+      - lines: "14-21"
+        note: "MADE-UP tokens for the lesson. Real servers ask the authorization server."
+        say: >
+          Here's a protected notes server. For the lesson, three made-up tokens: a reader, a writer, and one minted for a different server. Real servers never keep a list like this.
+      - lines: "24-26"
+        note: "A TokenVerifier turns a token into who + scopes, or None."
+        say: >
+          A token verifier turns a token into an identity and its scopes, or none if it's invalid. In real life, it checks a signed Jason Web Token, or asks the authorization server.
+      - lines: "33-38"
+        note: "AuthSettings: who issues tokens, who we are, the minimum scope, audience check."
+        say: >
+          The auth settings say who issues tokens, which address is ours, the minimum scope to connect at all, and, importantly, to refuse tokens that were made for another server.
+      - lines: "50-57"
+        note: "Per-tool scope check with get_access_token()."
+        say: >
+          Inside a tool, get access token tells us who's calling. Adding a note needs the write scope, so a reader gets a clear error.
+      - lines: "60-61"
+        note: "transport=\"streamable-http\": serves POST /mcp on a port."
+        say: >
+          And one argument switches the transport: streamable H T T P, on port eighty seven sixty-five.
+
+  - type: terminal
+    chapter: Knocking on the door
+    heading: "Five visitors, five outcomes"
+    title: terminal — lesson-05
+    cwd: source/lesson-05
+    alias: ~/mcp/lesson-05
+    steps:
+      - cmd: python http_demo.py
+        say: >
+          This demo starts the server, then knocks on its door five times.
+          With no token: four oh one, and a pointer to the metadata document. The metadata names the authorization server and the scopes.
+          The reader token connects. Who am I says riya's laptop, with read only, and adding a note is refused: needs scope notes write.
+          The writer token can save the note.
+          The token made for another server is rejected with four oh one, even though it's genuine. And a made-up token is rejected too.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add a token `demo-admin` with scopes `notes:read`, `notes:write`, `notes:delete`, and a `delete_note` tool that needs `notes:delete`. Which existing tokens can call it?"
+    say: >
+      Pause the video and try this. Add an admin token with a delete scope, and a delete note tool that needs it. Then check which tokens can call it.
+    items:
+      - {text: "Least privilege: give each client the smallest set of scopes.", say: "Least privilege, in practice.", pause: 5}
+
+  - type: diagram
+    chapter: Trust boundaries
+    heading: "Trust boundaries: check at every line you cross"
+    nodes:
+      - {id: model, label: Model, sub: "can be tricked", x: 170, y: 300, w: 230, tone: coral}
+      - {id: host, label: Host, sub: "asks the user", x: 520, y: 300, w: 230, tone: blue}
+      - {id: net, label: Network, sub: "HTTPS only", x: 860, y: 300, w: 230, tone: amber, shape: pill}
+      - {id: server, label: MCP server, sub: "checks token + scope", x: 1210, y: 300, w: 280, tone: teal}
+      - {id: api, label: Downstream API, sub: "its OWN token", x: 1580, y: 300, w: 270, tone: violet}
+    edges:
+      - {from: model, to: host}
+      - {from: host, to: net}
+      - {from: net, to: server}
+      - {from: server, to: api}
+    say: >
+      A trust boundary is any line where data passes to someone you don't fully trust. Each one needs its own check.
+    steps:
+      - show: [model, host, "model->host"]
+        focus: [model, host]
+        say: >
+          The model can be tricked, as we saw last lesson. So the host asks you before risky calls.
+      - show: [net, server, "host->net", "net->server"]
+        focus: [net, server]
+        say: >
+          The network is untrusted, so use H T T P S, and the server checks every token, and every scope, on every request.
+      - show: [api, "server->api"]
+        focus: [server, api]
+        caption: "Never pass the client's token through to another API"
+        say: >
+          And if your server calls another A P I, it uses its own credentials. Never forward the token the client sent you. That token was made for you, not for them. Passing it on is called token passthrough, and the MCP spec forbids it.
+
+  - type: bullets
+    heading: "A remote server checklist"
+    items:
+      - {text: "HTTPS everywhere; bind to localhost while developing", say: "A remote server checklist. H T T P S everywhere, and listen only on localhost while developing."}
+      - {text: "Validate every token: signature, expiry, audience, scopes", say: "Validate every token: its signature, expiry, audience, and scopes."}
+      - {text: "Scopes per action: read and write separately", say: "Use separate scopes for reading and writing."}
+      - {text: "No token passthrough; downstream calls use their own credentials", say: "Never pass tokens through to other services."}
+      - {text: "Tokens from env vars or a secret store, never in code or git", sub: "the demo tokens here are made up on purpose", say: "And keep real tokens in environment variables or a secret store, never in code. The tokens in this demo are made up on purpose."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How does an MCP client learn how to get a token for a server?"
+        a: "The server answers 401 with a `WWW-Authenticate` header pointing at its protected-resource metadata, which lists the authorization server(s) and supported scopes. The client then runs OAuth with that authorization server."
+        trap: "Hard-coding tokens into the host config for every server."
+        say_q: "Interview corner. First: how does a client learn how to get a token?"
+        say_a: "The server answers four oh one, with a header pointing at its metadata, which lists the authorization server and the scopes. The client then does OAuth with that server. The trap: hard-coding tokens everywhere."
+      - q: "Why must an MCP server check a token's audience?"
+        a: "So a token issued for another service can't be replayed against it, and so it never accepts tokens it wasn't meant to receive. It must also never forward client tokens downstream (no token passthrough)."
+        trap: "Accepting any token the authorization server signed, whatever it was issued for."
+        say_q: "Second: why must a server check a token's audience?"
+        say_a: "So a token made for another service can't be replayed against it. And the server must never forward the client's token downstream. The trap: accepting any validly signed token, whatever it was meant for."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Name the role: front desk, key card, door, the door list", say: "First: in the hotel story, which OAuth role is the front desk, the card, the door, and the list of doors?"}
+      - {text: "Make `whoami` return only the client id, and add a `list_notes` tool that needs `notes:read`", say: "Second: add a list notes tool that needs the read scope."}
+      - {text: "Expire tokens: add an `expires_at` and refuse tokens in the past", say: "Third: give the fake tokens an expiry time, and refuse expired ones."}
+      - {text: "Scenario: your server calls GitHub for the user. Which token should it use, and why?", say: "And a scenario: your server calls GitHub on the user's behalf. Which token should it use?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "A valid reader token calls a tool that needs notes:write. What is the right answer?"
+    options: ["401 Unauthorized", "Refuse: insufficient scope (403 or a tool error)", "Allow it once", "Ask for the user's password"]
+    answer: 1
+    explain: "The token is valid (so not 401) but lacks the scope. Refuse with a clear message about the missing scope."
+    say_question: >
+      Quick check. A valid reader token calls a tool that needs write. What should happen?
+    say_answer: >
+      Refuse it, for insufficient scope. The token is valid, so it's not a four oh one, but it isn't allowed to write.
+
+  - type: quiz
+    number: 2
+    question: "Your MCP server needs to call another API. Which credentials should it use?"
+    options: ["The client's token, forwarded", "Its own credentials for that API", "No credentials", "The user's password"]
+    answer: 1
+    explain: "Token passthrough is forbidden: the client's token was issued for your server, not for the downstream API."
+    say_question: >
+      Second question. Your server needs to call another A P I. Which credentials should it use?
+    say_answer: >
+      Its own credentials for that A P I. Never forward the client's token.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 5 recap
+    items:
+      - {text: "stdio for local servers; streamable HTTP for shared ones", say: "Standard I O for local servers, streamable H T T P for shared ones."}
+      - {text: "OAuth: an authorization server issues tokens; the MCP server checks them", say: "In OAuth, an authorization server issues tokens, and the MCP server checks them."}
+      - {text: "Scopes limit actions; the audience limits which server", say: "Scopes limit what a token can do, and the audience limits where it works."}
+      - {text: "Check at every trust boundary; never pass tokens through", say: "Check at every trust boundary, and never pass tokens through."}
+    outro: >
+      In the next lesson, we test MCP servers properly, and keep them compatible as the protocol changes.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 6
+    title: Testing and compatibility
+    subtitle: In-memory tests, contract tests, and both protocol eras.
+    say: >
+      That's lesson five. See you in the next one.

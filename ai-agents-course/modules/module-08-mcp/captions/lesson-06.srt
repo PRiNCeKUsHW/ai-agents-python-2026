@@ -1,0 +1,483 @@
+1
+00:00:00,900 --> 00:00:06,583
+A server that works today can break
+tomorrow: you rename an argument, a host
+
+2
+00:00:06,583 --> 00:00:09,724
+upgrades, or the protocol itself moves on.
+
+3
+00:00:10,074 --> 00:00:16,130
+In this lesson you'll test an MCP
+server the fast way, in memory, and learn which
+
+4
+00:00:16,130 --> 00:00:19,495
+changes break the
+clients that depend on you.
+
+5
+00:00:21,295 --> 00:00:26,126
+By the end of this lesson, you will
+be able to test a server in memory, with
+
+6
+00:00:26,126 --> 00:00:26,698
+pie-test.
+
+7
+00:00:27,298 --> 00:00:30,423
+Write a contract test
+that catches breaking changes.
+
+8
+00:00:31,023 --> 00:00:34,223
+Run every test against both protocol eras.
+
+9
+00:00:34,823 --> 00:00:37,331
+And tell safe changes from breaking ones.
+
+10
+00:00:39,131 --> 00:00:41,011
+There are three layers of tests.
+
+11
+00:00:41,361 --> 00:00:47,987
+First, plain functions: your own logic,
+like checking a path, tested without any MCP
+
+12
+00:00:47,987 --> 00:00:48,539
+at all.
+
+13
+00:00:49,139 --> 00:00:51,044
+Second, an in-memory client.
+
+14
+00:00:51,394 --> 00:00:57,352
+It talks real MCP to your server
+object, with no subprocess and no network.
+
+15
+00:00:57,702 --> 00:01:00,288
+This is where most MCP tests live.
+
+16
+00:01:00,888 --> 00:01:06,637
+And third, a few tests over the real
+transport: start the server as a subprocess,
+
+17
+00:01:06,637 --> 00:01:09,831
+and make sure it
+actually starts and answers.
+
+18
+00:01:11,631 --> 00:01:15,399
+We import the server object
+from lesson three's notes server.
+
+19
+00:01:15,749 --> 00:01:17,910
+Not a process, just the object.
+
+20
+00:01:18,510 --> 00:01:23,926
+M C P code is asynchronous, so we
+mark every test to run with any I O.
+
+21
+00:01:24,526 --> 00:01:25,853
+Here's the key trick.
+
+22
+00:01:26,203 --> 00:01:31,955
+The client fixture is parametrized:
+every test runs twice, once with the newest
+
+23
+00:01:31,955 --> 00:01:35,232
+protocol, and once
+with the legacy handshake.
+
+24
+00:01:35,582 --> 00:01:38,085
+Client of mcp connects in memory.
+
+25
+00:01:38,685 --> 00:01:40,917
+The first test is a contract test.
+
+26
+00:01:41,267 --> 00:01:46,815
+Tool names, and the required
+arguments, are a promise to every client and every
+
+27
+00:01:46,815 --> 00:01:48,781
+model that uses your server.
+
+28
+00:01:49,131 --> 00:01:52,035
+This test fails the
+moment you break that promise.
+
+29
+00:01:52,635 --> 00:01:58,441
+The rest test behavior: saving and
+finding a note, a helpful error for a missing
+
+30
+00:01:58,441 --> 00:02:01,779
+note, and validation
+rejecting an empty title.
+
+31
+00:02:02,379 --> 00:02:08,347
+And one test checks each era
+explicitly, so a silent change in negotiation can't
+
+32
+00:02:08,347 --> 00:02:09,093
+slip past.
+
+33
+00:02:10,893 --> 00:02:13,336
+Nine tests pass in about half a second.
+
+34
+00:02:13,686 --> 00:02:17,850
+Four tests times two eras,
+plus the explicit version check.
+
+35
+00:02:18,200 --> 00:02:21,024
+No model, no network, no A P I key.
+
+36
+00:02:22,824 --> 00:02:24,781
+Now a harmless-looking change.
+
+37
+00:02:25,131 --> 00:02:29,351
+In a copy of the server, we
+rename the argument body to text.
+
+38
+00:02:29,701 --> 00:02:30,916
+Better name, right?
+
+39
+00:02:31,516 --> 00:02:32,669
+Four failures.
+
+40
+00:02:33,019 --> 00:02:38,805
+The contract test caught it in both
+eras, and so did the behavior test, because any
+
+41
+00:02:38,805 --> 00:02:41,593
+client still sending body is now broken.
+
+42
+00:02:41,943 --> 00:02:46,655
+Every host and every saved prompt
+that used the old name stops working.
+
+43
+00:02:47,005 --> 00:02:49,571
+The tests told us before our users did.
+
+44
+00:02:51,371 --> 00:02:53,039
+So which changes are safe?
+
+45
+00:02:53,389 --> 00:02:54,446
+Additive ones.
+
+46
+00:02:54,796 --> 00:03:00,887
+A new tool, a new optional argument with
+a default, a clearer description, or extra
+
+47
+00:03:00,887 --> 00:03:02,282
+fields in a result.
+
+48
+00:03:02,882 --> 00:03:09,042
+Breaking ones: renaming or removing
+anything, making an optional argument required,
+
+49
+00:03:09,042 --> 00:03:15,053
+changing a type or the result's shape,
+or quietly changing what a tool does under
+
+50
+00:03:15,053 --> 00:03:16,092
+the same name.
+
+51
+00:03:16,442 --> 00:03:21,770
+To make one of these, add a new tool
+next to the old one, mark the old one as
+
+52
+00:03:21,770 --> 00:03:25,298
+deprecated in its
+description, and remove it later.
+
+53
+00:03:27,098 --> 00:03:29,304
+MCP itself changes, too.
+
+54
+00:03:29,654 --> 00:03:35,378
+Pin the S D K version, so upgrades
+happen when you choose, with your tests running.
+
+55
+00:03:35,978 --> 00:03:41,224
+Test both protocol eras, because
+many hosts still use the older handshake.
+
+56
+00:03:41,824 --> 00:03:45,612
+Build on the core features:
+tools, resources and prompts.
+
+57
+00:03:45,962 --> 00:03:47,699
+Every version supports them.
+
+58
+00:03:48,299 --> 00:03:50,915
+And read the changelog before you upgrade.
+
+59
+00:03:51,265 --> 00:03:56,847
+For example, the newest version
+deprecates roots, sampling and logging, so avoid
+
+60
+00:03:56,847 --> 00:03:58,940
+building new features on them.
+
+61
+00:04:00,740 --> 00:04:02,579
+Pause the video and try this.
+
+62
+00:04:02,929 --> 00:04:06,820
+Add an optional argument,
+pinned, with a default of false.
+
+63
+00:04:07,170 --> 00:04:08,509
+Do the tests pass?
+
+64
+00:04:08,859 --> 00:04:12,738
+Then remove the default, so
+it's required, and run them again.
+
+65
+00:04:13,338 --> 00:04:14,624
+Optional is safe.
+
+66
+00:04:14,974 --> 00:04:16,413
+Required is breaking.
+
+67
+00:04:23,213 --> 00:04:24,335
+A few habits.
+
+68
+00:04:24,685 --> 00:04:28,044
+Keep most tests in
+memory, so they run in seconds.
+
+69
+00:04:28,644 --> 00:04:34,157
+Add a few tests that start the real
+server, which catch stray prints and bad config.
+
+70
+00:04:34,757 --> 00:04:40,591
+Test the attacks, not only the happy
+path: bad paths, huge inputs, wrong types, and
+
+71
+00:04:40,591 --> 00:04:41,645
+missing scopes.
+
+72
+00:04:42,245 --> 00:04:47,478
+And run everything on every push, with
+a type checker, so schemas and types never
+
+73
+00:04:47,478 --> 00:04:47,866
+drift.
+
+74
+00:04:49,666 --> 00:04:50,807
+Interview corner.
+
+75
+00:04:51,157 --> 00:04:54,203
+First: how do you unit test an MCP server?
+
+76
+00:04:56,803 --> 00:05:02,652
+Connect a client to the server object in
+memory, call its tools and resources, and
+
+77
+00:05:02,652 --> 00:05:05,434
+assert on schemas, results, and errors.
+
+78
+00:05:05,784 --> 00:05:08,310
+Add a few tests over the real transport.
+
+79
+00:05:08,660 --> 00:05:13,925
+The trap: only testing through a
+real host and a model, which is slow and
+
+80
+00:05:13,925 --> 00:05:14,935
+unpredictable.
+
+81
+00:05:15,535 --> 00:05:19,390
+Second: what counts as a
+breaking change for an MCP tool?
+
+82
+00:05:21,990 --> 00:05:28,430
+Renaming or removing a tool or argument,
+making one required, changing types or the
+
+83
+00:05:28,430 --> 00:05:32,697
+result shape, or changing
+behavior under the same name.
+
+84
+00:05:33,047 --> 00:05:37,888
+The trap: thinking a rename is
+harmless because your own code still works.
+
+85
+00:05:39,688 --> 00:05:40,794
+Practice time.
+
+86
+00:05:41,144 --> 00:05:43,285
+Pause the video and work through these.
+
+87
+00:05:43,885 --> 00:05:49,150
+First: test that find notes with
+an unknown tag returns an empty list.
+
+88
+00:05:49,750 --> 00:05:53,780
+Second: test the notes resource
+template, and the revise prompt.
+
+89
+00:05:54,380 --> 00:06:00,370
+Third: write one test that starts the
+server as a real subprocess over standard I O.
+
+90
+00:06:00,970 --> 00:06:04,619
+And a scenario: you
+really must rename body to text.
+
+91
+00:06:04,969 --> 00:06:06,904
+Plan it without breaking anyone.
+
+92
+00:06:14,704 --> 00:06:15,563
+Quick check.
+
+93
+00:06:15,913 --> 00:06:18,606
+Which change is safe for existing clients?
+
+94
+00:06:24,806 --> 00:06:27,646
+Adding an optional
+argument with a default.
+
+95
+00:06:27,996 --> 00:06:30,414
+Clients that don't
+know about it keep working.
+
+96
+00:06:32,214 --> 00:06:33,393
+Second question.
+
+97
+00:06:33,743 --> 00:06:37,048
+Why run each test in
+both auto and legacy mode?
+
+98
+00:06:43,248 --> 00:06:48,640
+Because hosts may speak either protocol
+era, and your server should work with both.
+
+99
+00:06:50,440 --> 00:06:54,941
+Test in memory, with a client
+connected straight to the server object.
+
+100
+00:06:55,541 --> 00:06:59,538
+Contract tests guard tool
+names and required arguments.
+
+101
+00:07:00,138 --> 00:07:03,193
+Run every test over both protocol eras.
+
+102
+00:07:03,793 --> 00:07:05,574
+Additive changes are safe.
+
+103
+00:07:05,924 --> 00:07:08,757
+Renames and new
+requirements break clients.
+
+104
+00:07:09,357 --> 00:07:14,652
+In the next lesson, we start the
+module project: a restricted file assistant,
+
+105
+00:07:14,652 --> 00:07:17,884
+beginning with allowed
+folders and path safety.
+
+106
+00:07:19,684 --> 00:07:20,931
+That's lesson six.
+
+107
+00:07:21,281 --> 00:07:22,814
+See you in the next one.

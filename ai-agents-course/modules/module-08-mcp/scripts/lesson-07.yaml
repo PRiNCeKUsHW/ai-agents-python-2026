@@ -1,0 +1,237 @@
+module_title: Model Context Protocol (MCP)
+title: "Project, Part 1: Restricted File Assistant, Allowed Folders and Path Safety"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 7 · Project
+    title: "Restricted File Assistant, part 1"
+    subtitle: Allowed folders, protected names, and path safety.
+    say: >
+      Welcome to the module project: the Restricted File Assistant. It's an MCP server that lets Claude, or any host, read a few folders you choose, and write notes into one of them, without ever escaping those folders.
+      In this first part, we build the most important piece: the rules, and the path check that enforces them.
+
+  - type: objectives
+    items:
+      - {text: "Design a policy: named folders, read-only or writable, protected names", say: "By the end of this lesson, you will be able to design a policy: named folders, read-only or writable, and protected names."}
+      - {text: "Explain path traversal and symlink escapes", say: "Explain path traversal, and symlink escapes."}
+      - {text: "Write a path check that resolves first, then contains", say: "Write a path check that resolves the real path first, then checks it stays inside."}
+      - {text: "Prove it with attack tests", say: "And prove it with attack tests."}
+
+  - type: diagram
+    chapter: The project
+    heading: "What we are building"
+    nodes:
+      - {id: host, label: Host, sub: "Claude Desktop, Claude Code", x: 180, y: 300, w: 300, tone: blue}
+      - {id: server, label: restricted-files, sub: "5 tools · audit log", x: 600, y: 300, w: 320, tone: teal}
+      - {id: policy, label: Policy + safe_path, sub: "every call goes through it", x: 1060, y: 300, w: 340, tone: amber}
+      - {id: docs, label: "docs/", sub: read-only, x: 1500, y: 160, w: 220, tone: violet}
+      - {id: notes, label: "notes/", sub: writable, x: 1500, y: 440, w: 220, tone: violet}
+      - {id: rest, label: "everything else", sub: "~/.ssh, .env, other folders", x: 1060, y: 540, w: 340, tone: coral, shape: pill}
+    edges:
+      - {from: host, to: server}
+      - {from: server, to: policy}
+      - {from: policy, to: docs}
+      - {from: policy, to: notes}
+    say: >
+      Here's the plan.
+    steps:
+      - show: [host, server, "host->server"]
+        focus: [server]
+        say: >
+          A host launches our server over standard I O. The server offers five tools: list folders, list files, read file, search files, and write note. Every call is logged.
+      - show: [policy, docs, notes, "server->policy", "policy->docs", "policy->notes"]
+        focus: [policy]
+        say: >
+          Every single call goes through one gate: the policy, and a function called safe path. You name the folders: docs is read-only, notes is writable.
+      - show: [rest]
+        focus: [rest]
+        caption: "Default deny: anything not explicitly allowed is refused"
+        say: >
+          Everything else, your S S H keys, dot env files, every other folder, is unreachable. That's default deny: if it isn't explicitly allowed, it's refused.
+
+  - type: code
+    chapter: The policy
+    heading: "policy.py: the rules, as data"
+    title: restricted_files/policy.py
+    file: project/restricted-files/restricted_files/policy.py
+    lines: "13-71"
+    steps:
+      - lines: "14-23"
+        note: "Protected names: refused anywhere inside an allowed folder."
+        say: >
+          First, protected names. Even inside an allowed folder, these are never served: dot env files, keys and certificates, the git folder, S S H, and anything with secret in its name.
+      - lines: "26-32"
+        note: "A Folder: a name the model uses, a resolved absolute path, writable or not."
+        say: >
+          A folder has a short name, which is all the model ever sees, an absolute path, and whether it's writable. Read-only is the default.
+      - lines: "35-46"
+        note: "Limits in one place; names compared case-insensitively."
+        say: >
+          The policy holds the folders and every limit in one place: twenty thousand bytes per read, ten thousand per note, fifty search results. Names are compared in lower case, because on Windows and mac O S, dot E N V in capitals is the same file.
+      - lines: "49-59"
+        note: "docs=PATH: the folder must exist; resolve it once, up front."
+        say: >
+          You add a folder as name equals path. We resolve it once, up front, and refuse folders that don't exist, with a clear message.
+
+  - type: callout
+    chapter: How paths escape
+    kind: analogy
+    title: "A building pass for one floor"
+    body: "Your pass opens **floor 3**. \"Go up one floor\" (**`..`**), \"start from the roof\" (an **absolute path**), or a **door on floor 3 that opens onto floor 7** (a **symlink**) all leave floor 3. A good guard checks **where you end up**, not the words you used."
+    say: >
+      Think of a building pass for floor three. A visitor can try to leave it in three ways. Go up one floor: that's dot dot. Start from the roof: that's an absolute path. Or use a door on floor three that secretly opens onto floor seven: that's a symlink.
+      A good guard doesn't read the words. A good guard checks where you end up.
+
+  - type: code
+    chapter: safe_path
+    heading: "paths.py: safe_path, check by check"
+    title: restricted_files/paths.py
+    file: project/restricted-files/restricted_files/paths.py
+    lines: "15-49"
+    steps:
+      - lines: "15-26"
+        note: "Refused carries a message for the model. Unknown folder? Read-only?"
+        say: >
+          A Refused exception carries a message meant for the model. First we look up the folder by name, refuse unknown ones, and refuse writes to read-only ones.
+      - lines: "31-36"
+        note: "Cheap text checks: NUL bytes, backslashes, absolute and drive paths."
+        say: >
+          Then cheap text checks. A null byte is refused. Backslashes become forward slashes, so Windows tricks don't sneak through. Absolute paths and drive letters are refused.
+      - lines: "37-41"
+        note: "No '..' at all, and no protected name in any part."
+        say: >
+          No dot dot anywhere, and no protected name in any part of the path. These give clear messages for the obvious attacks.
+      - lines: "42-45"
+        note: "THE real check: resolve symlinks, then the result must be inside the folder."
+        say: >
+          And now the real check. Resolve follows every symlink to the true location on disk. Then is relative to checks the result is still inside the folder. This catches everything the text checks missed, including symlinks.
+      - lines: "46-49"
+        note: "A symlink to a secret INSIDE the folder is caught here."
+        say: >
+          One more: a harmless-looking link that points to a secret inside the folder. So we check the protected names again, on the resolved path.
+
+  - type: terminal
+    chapter: Attack time
+    heading: "The same attacks: a naive check vs safe_path"
+    title: terminal — lesson-07
+    cwd: source/lesson-07
+    alias: ~/mcp/lesson-07
+    steps:
+      - cmd: python attack_paths.py
+        say: >
+          Let's attack. This script compares a naive check, which joins the path and tests whether the text starts with the folder, against our safe path.
+          The normal file is allowed by both. Dot dot slash docs private: the naive check leaks it, because the text docs private starts with docs. Same for the symlink, and the dot env secret.
+          The absolute path happens to be blocked by both. And dot slash dot dot slash leaks again.
+          Safe path refuses every attack, each with a clear reason.
+
+  - type: callout
+    kind: warn
+    title: "Why startswith() is not a path check"
+    body: "`\"/data/docs-private\".startswith(\"/data/docs\")` is **True**. Text checks don't follow symlinks either. Use `Path.resolve()` + `is_relative_to()`."
+    say: >
+      Remember this one. The text slash data slash docs private starts with slash data slash docs. So a starts-with check thinks a different folder is inside. And text checks never follow symlinks. Always resolve, then use is relative to.
+
+  - type: code
+    chapter: Proving it
+    heading: "test_paths.py: the attacks become tests"
+    title: tests/test_paths.py
+    file: project/restricted-files/tests/test_paths.py
+    lines: "10-46"
+    steps:
+      - lines: "10-26"
+        note: "Every attack is a parametrized test case."
+        say: >
+          Every attack becomes a test case: dot dot, nested dot dot, backslashes, absolute paths, a Windows drive, secrets, the git folder, a symlink out, and a null byte.
+      - lines: "36-46"
+        note: "Symlinks inside are fine; a symlink to a secret is not."
+        say: >
+          And two symlink tests: a link that stays inside the folder is allowed, but a link pointing at a secret inside the folder is refused.
+
+  - type: terminal
+    heading: "Run the path tests"
+    title: terminal — restricted-files
+    cwd: project/restricted-files
+    alias: ~/projects/restricted-files
+    steps:
+      - cmd: python -m pytest tests/test_paths.py -q
+        run: python -m pytest tests/test_paths.py -q -p no:cacheprovider
+        say: >
+          Fifteen path tests pass, in a fraction of a second. If anyone ever weakens safe path, these fail first.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add `*.sqlite` to `DENIED_NAMES` and a test that `data/app.sqlite` is refused. Then try: does `DATA/APP.SQLITE` get through?"
+    say: >
+      Pause the video and try this. Protect database files: add star dot sequel-lite to the protected names, and write a test. Then try the same name in capitals.
+    items:
+      - {text: "Lower-casing names keeps case tricks out.", say: "Case tricks shouldn't work.", pause: 5}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How do you prevent path traversal in a file-serving tool?"
+        a: "Resolve the requested path (following symlinks) against the allowed root, then require `resolved.is_relative_to(root)`. Add early refusals for `..`, absolute paths and protected names for clear messages, and default deny."
+        trap: "Checking with `startswith` on strings, or only stripping `../`, which misses symlinks and prefix tricks."
+        say_q: "Interview corner. First: how do you prevent path traversal?"
+        say_a: "Resolve the requested path, following symlinks, then require that the result is inside the allowed root. Add early refusals for dot dot, absolute paths, and protected names. The trap: a string starts-with check, or only stripping dot dot."
+      - q: "Why is least privilege important for an MCP file server?"
+        a: "The model can be manipulated (prompt injection), so the server must limit damage: only named folders, read-only by default, protected names, size limits, and writes restricted to safe file types."
+        trap: "Relying on the model or the system prompt to avoid sensitive files."
+        say_q: "Second: why is least privilege important for an MCP file server?"
+        say_a: "Because the model can be manipulated, the server must limit the damage: only named folders, read-only by default, protected names, and size limits. The trap: trusting the model or the prompt to stay away from secrets."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Add a max path depth of 8 parts to `safe_path`, with a test", say: "First: refuse paths more than eight folders deep, with a test."}
+      - {text: "Make `max_read_bytes` configurable from the command line", say: "Second: make the read limit configurable."}
+      - {text: "Find two more names worth protecting in a real project folder", say: "Third: find two more file names worth protecting in a real project folder."}
+      - {text: "Scenario: a file is swapped for a symlink between the check and the read. What could you do?", say: "And a hard one: a file is swapped for a symlink, between your check and your read. What could you do about it?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Which check catches a symlink that points outside the folder?"
+    options: ["Refusing '..'", "str(path).startswith(root)", "path.resolve().is_relative_to(root)", "Refusing absolute paths"]
+    answer: 2
+    explain: "Only resolving follows the link to its real target; then containment is checked on where it really points."
+    say_question: >
+      Quick check. Which check catches a symlink pointing outside the folder?
+    say_answer: >
+      Resolve, then is relative to. Only resolving follows the link to where it really points.
+
+  - type: quiz
+    number: 2
+    question: "What does \"default deny\" mean here?"
+    options: ["Ask the user every time", "Anything not explicitly allowed is refused", "Deny all writes forever", "Refuse requests at night"]
+    answer: 1
+    explain: "Only named folders are reachable; everything else is refused without needing a rule."
+    say_question: >
+      Second question. What does default deny mean?
+    say_answer: >
+      Anything not explicitly allowed is refused.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 7 recap
+    items:
+      - {text: "The policy: named folders, read-only by default, protected names, limits", say: "The policy names the folders, is read-only by default, protects secrets, and sets limits."}
+      - {text: "Paths escape via '..', absolute paths and symlinks", say: "Paths escape with dot dot, absolute paths, and symlinks."}
+      - {text: "safe_path: text checks for clear messages, then resolve + contain", say: "Safe path does quick text checks for clear messages, then resolves and checks containment."}
+      - {text: "Every attack is a test", say: "And every attack becomes a test."}
+    outro: >
+      In part two, we build the server's tools on top of safe path, run a real demo, and connect it to Claude.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 8 · Project
+    title: "Restricted File Assistant, part 2"
+    subtitle: Tools, the demo, tests and connecting it to Claude.
+    say: >
+      That's lesson seven. See you in part two.

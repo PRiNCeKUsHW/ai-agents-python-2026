@@ -1,0 +1,214 @@
+module_title: Model Context Protocol (MCP)
+title: "Testing an MCP Server and Staying Compatible Across Protocol Versions"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 6
+    title: Testing and compatibility
+    subtitle: In-memory tests, contract tests, and both protocol eras.
+    say: >
+      A server that works today can break tomorrow: you rename an argument, a host upgrades, or the protocol itself moves on.
+      In this lesson you'll test an MCP server the fast way, in memory, and learn which changes break the clients that depend on you.
+
+  - type: objectives
+    items:
+      - {text: "Test a server in memory with pytest, no subprocess or network", say: "By the end of this lesson, you will be able to test a server in memory, with pie-test."}
+      - {text: "Write a contract test that catches breaking changes", say: "Write a contract test that catches breaking changes."}
+      - {text: "Run every test against both protocol eras", say: "Run every test against both protocol eras."}
+      - {text: "Tell safe changes from breaking ones", say: "And tell safe changes from breaking ones."}
+
+  - type: table
+    chapter: What to test
+    heading: "Three layers of MCP tests"
+    columns: [Layer, "What it checks", Speed]
+    widths: [1.2, 2.4, 0.8]
+    rows:
+      - {cells: ["**Plain functions**", "your logic: path checks, parsing, rules", "fastest"], say: "There are three layers of tests. First, plain functions: your own logic, like checking a path, tested without any MCP at all.", tone: teal}
+      - {cells: ["**In-memory client**", "the MCP surface: schemas, results, errors, both eras", "fast"], say: "Second, an in-memory client. It talks real MCP to your server object, with no subprocess and no network. This is where most MCP tests live.", tone: blue}
+      - {cells: ["**Real transport**", "a subprocess over stdio, or HTTP: startup, config, logging", "slower"], say: "And third, a few tests over the real transport: start the server as a subprocess, and make sure it actually starts and answers.", tone: violet}
+
+  - type: code
+    chapter: In-memory tests
+    heading: "test_notes_server.py: the client fixture"
+    title: test_notes_server.py
+    file: source/lesson-06/test_notes_server.py
+    steps:
+      - lines: "5"
+        note: "Import the server OBJECT, not a process."
+        say: >
+          We import the server object from lesson three's notes server. Not a process, just the object.
+      - lines: "7-12"
+        note: "MCP code is async: pytest runs it through anyio."
+        say: >
+          M C P code is asynchronous, so we mark every test to run with any I O.
+      - lines: "15-18"
+        note: "A parametrized fixture: every test runs twice, modern and legacy."
+        say: >
+          Here's the key trick. The client fixture is parametrized: every test runs twice, once with the newest protocol, and once with the legacy handshake. Client of mcp connects in memory.
+      - lines: "21-25"
+        note: "Contract test: tool names and required arguments are a promise."
+        say: >
+          The first test is a contract test. Tool names, and the required arguments, are a promise to every client and every model that uses your server. This test fails the moment you break that promise.
+      - lines: "28-42"
+        note: "Behavior tests: results, helpful errors, validation."
+        say: >
+          The rest test behavior: saving and finding a note, a helpful error for a missing note, and validation rejecting an empty title.
+      - lines: "45-48"
+        note: "And an explicit check of both protocol versions."
+        say: >
+          And one test checks each era explicitly, so a silent change in negotiation can't slip past.
+
+  - type: terminal
+    heading: "Running the tests"
+    title: terminal — lesson-06
+    cwd: source/lesson-06
+    alias: ~/mcp/lesson-06
+    steps:
+      - cmd: python -m pytest -q
+        run: python -m pytest -q -p no:cacheprovider
+        say: >
+          Nine tests pass in about half a second. Four tests times two eras, plus the explicit version check. No model, no network, no A P I key.
+
+  - type: terminal
+    chapter: Breaking changes
+    heading: "Rename one argument, and see what the tests say"
+    title: terminal — a breaking change
+    cwd: tmp:break
+    alias: ~/mcp/lesson-06
+    steps:
+      - cmd: sed -i 's/\bbody\b/text/g' notes_server.py
+        run: >-
+          cp "$MODULE_DIR"/source/lesson-06/*.py . && sed -i 's/\bbody\b/text/g' notes_server.py && grep -n "text: str" notes_server.py
+        say: >
+          Now a harmless-looking change. In a copy of the server, we rename the argument body to text. Better name, right?
+      - cmd: python -m pytest -q
+        run: python -m pytest -q -p no:cacheprovider 2>&1 | tail -6
+        say: >
+          Four failures. The contract test caught it in both eras, and so did the behavior test, because any client still sending body is now broken. Every host and every saved prompt that used the old name stops working. The tests told us before our users did.
+
+  - type: compare
+    heading: "Safe changes and breaking changes"
+    left:
+      title: "Safe: additive"
+      tone: teal
+      label: OK
+      items:
+        - "A new tool"
+        - "A new **optional** argument with a default"
+        - "A clearer description"
+        - "Extra fields in a structured result"
+    right:
+      title: "Breaking: clients and prompts fail"
+      tone: coral
+      label: careful
+      items:
+        - "Renaming or removing a tool or argument"
+        - "Making an optional argument **required**"
+        - "Changing a type, or the result's shape"
+        - "Changing what a tool **does** under the same name"
+    steps:
+      - show: left
+        say: >
+          So which changes are safe? Additive ones. A new tool, a new optional argument with a default, a clearer description, or extra fields in a result.
+      - show: right
+        say: >
+          Breaking ones: renaming or removing anything, making an optional argument required, changing a type or the result's shape, or quietly changing what a tool does under the same name.
+          To make one of these, add a new tool next to the old one, mark the old one as deprecated in its description, and remove it later.
+
+  - type: table
+    chapter: Protocol versions
+    heading: "Staying compatible as MCP itself changes"
+    columns: [Practice, Why]
+    widths: [1.6, 2]
+    rows:
+      - {cells: ["Pin the SDK: `mcp==2.3.0`", "upgrades happen when **you** choose, with tests"], say: "MCP itself changes, too. Pin the S D K version, so upgrades happen when you choose, with your tests running."}
+      - {cells: ["Test both eras: `2026-07-28` and `2025-11-25`", "many hosts still use the older handshake"], say: "Test both protocol eras, because many hosts still use the older handshake."}
+      - {cells: ["Depend on tools, resources and prompts", "the core features every version supports"], say: "Build on the core features: tools, resources and prompts. Every version supports them."}
+      - {cells: ["Read the changelog before upgrading", "e.g. 2026-07-28 deprecates roots, sampling and logging"], say: "And read the changelog before you upgrade. For example, the newest version deprecates roots, sampling and logging, so avoid building new features on them."}
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add an optional argument `pinned: bool = False` to `add_note`. Run the tests: do they still pass? Now make it required (remove the default). What fails?"
+    say: >
+      Pause the video and try this. Add an optional argument, pinned, with a default of false. Do the tests pass? Then remove the default, so it's required, and run them again.
+    items:
+      - {text: "Optional = safe. Required = breaking.", say: "Optional is safe. Required is breaking.", pause: 5}
+
+  - type: cards
+    chapter: Good test habits
+    heading: "Habits that keep MCP servers healthy"
+    cards:
+      - {tag: "Fast", title: "Mostly in memory", body: "Hundreds of tests in seconds; run them on every save.", tone: teal, say: "A few habits. Keep most tests in memory, so they run in seconds."}
+      - {tag: "Real", title: "A few real starts", body: "One subprocess test catches print() bugs and bad config.", tone: blue, say: "Add a few tests that start the real server, which catch stray prints and bad config."}
+      - {tag: "Hostile", title: "Test the attacks", body: "Bad paths, huge inputs, wrong types, missing scopes.", tone: coral, say: "Test the attacks, not only the happy path: bad paths, huge inputs, wrong types, and missing scopes."}
+      - {tag: "CI", title: "Run on every push", body: "With mypy, so schemas and types never drift.", tone: violet, say: "And run everything on every push, with a type checker, so schemas and types never drift."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How do you unit test an MCP server?"
+        a: "Connect a client to the server object in memory (`Client(server)`), call `list_tools`, `call_tool`, `read_resource`, and assert on schemas, structured results and errors. Add a few subprocess tests for the real transport."
+        trap: "Only testing through a real host and a model, which is slow, costly and non-deterministic."
+        say_q: "Interview corner. First: how do you unit test an MCP server?"
+        say_a: "Connect a client to the server object in memory, call its tools and resources, and assert on schemas, results, and errors. Add a few tests over the real transport. The trap: only testing through a real host and a model, which is slow and unpredictable."
+      - q: "What counts as a breaking change for an MCP tool?"
+        a: "Renaming or removing a tool or argument, making an argument required, changing types or the result shape, or changing behavior under the same name. Additive changes (new tools, optional arguments) are safe."
+        trap: "Thinking a rename is harmless because your own code still works."
+        say_q: "Second: what counts as a breaking change for an MCP tool?"
+        say_a: "Renaming or removing a tool or argument, making one required, changing types or the result shape, or changing behavior under the same name. The trap: thinking a rename is harmless because your own code still works."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Add a test that `find_notes` with an unknown tag returns an empty list", say: "First: test that find notes with an unknown tag returns an empty list."}
+      - {text: "Test the `notes://{note_id}` resource and the `revise` prompt", say: "Second: test the notes resource template, and the revise prompt."}
+      - {text: "Write one subprocess test that starts `notes_server.py` over stdio", say: "Third: write one test that starts the server as a real subprocess over standard I O."}
+      - {text: "Scenario: you must rename `body` to `text`. Plan it without breaking anyone.", say: "And a scenario: you really must rename body to text. Plan it without breaking anyone.", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "Which change is safe for existing clients?"
+    options: ["Renaming a tool", "Adding an optional argument with a default", "Making an argument required", "Changing a result from a list to a dict"]
+    answer: 1
+    explain: "Additive, optional changes don't affect clients that never send the new argument."
+    say_question: >
+      Quick check. Which change is safe for existing clients?
+    say_answer: >
+      Adding an optional argument with a default. Clients that don't know about it keep working.
+
+  - type: quiz
+    number: 2
+    question: "Why run each test with mode=\"auto\" and mode=\"legacy\"?"
+    options: ["To make tests slower", "Hosts may speak either protocol era", "pytest requires it", "To test the network"]
+    answer: 1
+    explain: "Some hosts use the 2026-07-28 stateless discovery, others the 2025-11-25 initialize handshake. Your server should work with both."
+    say_question: >
+      Second question. Why run each test in both auto and legacy mode?
+    say_answer: >
+      Because hosts may speak either protocol era, and your server should work with both.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 6 recap
+    items:
+      - {text: "Test in memory: Client(server), no process or network", say: "Test in memory, with a client connected straight to the server object."}
+      - {text: "Contract tests guard names and required arguments", say: "Contract tests guard tool names and required arguments."}
+      - {text: "Parametrize over both protocol eras", say: "Run every test over both protocol eras."}
+      - {text: "Additive changes are safe; renames and new requirements break clients", say: "Additive changes are safe. Renames and new requirements break clients."}
+    outro: >
+      In the next lesson, we start the module project: a restricted file assistant, beginning with allowed folders and path safety.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 7
+    title: "Project, part 1"
+    subtitle: Restricted File Assistant · allowed folders and path safety.
+    say: >
+      That's lesson six. See you in the next one.

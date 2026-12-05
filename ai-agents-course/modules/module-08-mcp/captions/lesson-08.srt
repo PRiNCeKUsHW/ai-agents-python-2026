@@ -1,0 +1,449 @@
+1
+00:00:00,900 --> 00:00:04,789
+In part one, we built the
+gate: the policy and safe path.
+
+2
+00:00:05,139 --> 00:00:10,937
+Now we build the server on top of it:
+five tools, an audit log, a resource and a
+
+3
+00:00:10,937 --> 00:00:11,444
+prompt.
+
+4
+00:00:11,794 --> 00:00:17,643
+Then we run a real demo, run the full
+test suite, connect the server to Claude, and
+
+5
+00:00:17,643 --> 00:00:18,982
+wrap up the module.
+
+6
+00:00:20,782 --> 00:00:25,733
+By the end of this lesson, you will be
+able to build tools that never touch the disk
+
+7
+00:00:25,733 --> 00:00:27,619
+without going through safe path.
+
+8
+00:00:28,219 --> 00:00:32,637
+Turn refusals into helpful
+tool errors, and log every call.
+
+9
+00:00:33,237 --> 00:00:36,221
+Run the server the way
+a host does, and test it.
+
+10
+00:00:36,821 --> 00:00:39,673
+And connect it to
+Claude Desktop and Claude Code.
+
+11
+00:00:41,473 --> 00:00:45,484
+Two shared argument types,
+with descriptions and examples.
+
+12
+00:00:45,834 --> 00:00:51,334
+Every tool that takes a folder or a
+path uses them, so the model sees the same
+
+13
+00:00:51,334 --> 00:00:52,744
+guidance everywhere.
+
+14
+00:00:53,344 --> 00:00:57,716
+Build server takes a policy, so
+tests can give it a temporary one.
+
+15
+00:00:58,066 --> 00:01:04,091
+Two small helpers write the audit log:
+allow, and refuse, which also turns the
+
+16
+00:01:04,091 --> 00:01:07,798
+refusal into a Tool
+Error starting with refused.
+
+17
+00:01:08,398 --> 00:01:11,423
+Reading a file: safe path first, always.
+
+18
+00:01:11,773 --> 00:01:13,463
+Then, is it really a file?
+
+19
+00:01:13,813 --> 00:01:19,785
+We read at most the size limit, never the
+whole file, and refuse anything that isn't
+
+20
+00:01:19,785 --> 00:01:20,994
+U T F eight text.
+
+21
+00:01:21,594 --> 00:01:24,525
+Any refusal is logged
+and sent to the model.
+
+22
+00:01:24,875 --> 00:01:28,435
+On success, we return the
+path relative to the folder.
+
+23
+00:01:28,785 --> 00:01:31,739
+The model never learns
+your real folder layout.
+
+24
+00:01:33,539 --> 00:01:38,788
+List folders is the model's starting
+point: just names, and whether each is
+
+25
+00:01:38,788 --> 00:01:39,418
+writable.
+
+26
+00:01:40,018 --> 00:01:45,842
+List files hides protected names and
+symlinks, so the model never even learns they
+
+27
+00:01:45,842 --> 00:01:48,541
+exist, and caps the number of entries.
+
+28
+00:01:49,141 --> 00:01:54,984
+Search files walks the folder without
+following symlinked folders, skips protected
+
+29
+00:01:54,984 --> 00:01:59,829
+names and big files, trims each
+line, and stops at the result limit.
+
+30
+00:02:00,429 --> 00:02:05,597
+And write note is the only tool that
+changes anything, so it's the strictest.
+
+31
+00:02:05,947 --> 00:02:08,012
+A file name only, no path.
+
+32
+00:02:08,362 --> 00:02:10,079
+Only markdown or text.
+
+33
+00:02:10,429 --> 00:02:11,550
+A size limit.
+
+34
+00:02:11,900 --> 00:02:13,639
+Only a writable folder.
+
+35
+00:02:13,989 --> 00:02:16,414
+And it never overwrites, unless asked to.
+
+36
+00:02:18,214 --> 00:02:19,847
+The demo plays the host.
+
+37
+00:02:20,197 --> 00:02:26,293
+It builds a throwaway sandbox, with a
+fake dot env file and a symlink pointing
+
+38
+00:02:26,293 --> 00:02:32,779
+outside, launches our server as a real
+subprocess over standard I O, and makes real
+
+39
+00:02:32,779 --> 00:02:33,248
+calls.
+
+40
+00:02:33,598 --> 00:02:37,356
+It connects with the newest
+protocol, and sees five tools.
+
+41
+00:02:37,706 --> 00:02:41,421
+Two folders: docs,
+read-only, and notes, writable.
+
+42
+00:02:41,771 --> 00:02:45,101
+The listing hides the
+dot env file and the symlink.
+
+43
+00:02:45,451 --> 00:02:49,336
+Search finds two hits,
+and the F A Q reads normally.
+
+44
+00:02:49,686 --> 00:02:55,587
+Then six attacks: dot dot, an absolute
+path, the secret, the symlink, an unknown
+
+45
+00:02:55,587 --> 00:02:58,833
+folder, and a write
+to the read-only folder.
+
+46
+00:02:59,183 --> 00:03:03,432
+All refused, each with a
+reason the model can understand.
+
+47
+00:03:03,782 --> 00:03:09,544
+Finally a note is saved, and saving it
+again is refused, because it already exists.
+
+48
+00:03:10,144 --> 00:03:15,785
+And here's the audit log the server
+wrote: one line for every call, allowed or
+
+49
+00:03:15,785 --> 00:03:18,533
+refused, with the folder and the path.
+
+50
+00:03:18,883 --> 00:03:22,094
+If something ever goes
+wrong, this is where you look.
+
+51
+00:03:23,894 --> 00:03:26,244
+Fifty two tests pass in a few seconds.
+
+52
+00:03:26,594 --> 00:03:33,259
+Path attacks, every tool, every refusal,
+size limits, the audit log, both protocol
+
+53
+00:03:33,259 --> 00:03:36,835
+eras, and a real
+subprocess run of the demo.
+
+54
+00:03:37,435 --> 00:03:42,109
+And my-pie, in strict mode,
+finds no type errors in ten files.
+
+55
+00:03:43,909 --> 00:03:46,722
+To connect it to Claude Code, one command.
+
+56
+00:03:47,072 --> 00:03:53,222
+The serve sub-command is what a host
+launches: a read-only docs folder, a writable
+
+57
+00:03:53,222 --> 00:03:55,922
+notes folder, and an audit log file.
+
+58
+00:03:56,272 --> 00:03:58,256
+Use your own absolute paths.
+
+59
+00:03:58,856 --> 00:04:04,802
+For Claude Desktop, put the same command
+and arguments in its config file, like in
+
+60
+00:04:04,802 --> 00:04:06,832
+lesson four, and restart it.
+
+61
+00:04:07,182 --> 00:04:12,900
+Then ask, summarize the guide in my
+course folder, and watch the tools get called,
+
+62
+00:04:12,900 --> 00:04:15,270
+each one asking for your approval.
+
+63
+00:04:17,070 --> 00:04:18,618
+One last safety note.
+
+64
+00:04:18,968 --> 00:04:21,331
+Our server limits where writes can go.
+
+65
+00:04:21,681 --> 00:04:25,436
+The host's approval prompt
+decides whether they happen at all.
+
+66
+00:04:25,786 --> 00:04:30,974
+Keep both layers on, and point docs
+at the smallest folder that does the job.
+
+67
+00:04:32,774 --> 00:04:34,627
+Here's your extension challenge.
+
+68
+00:04:34,977 --> 00:04:37,480
+Combine this project with lesson five.
+
+69
+00:04:37,830 --> 00:04:43,863
+Serve the file assistant over streamable
+H T T P, with tokens: a read scope for the
+
+70
+00:04:43,863 --> 00:04:48,734
+reading tools, a write scope for
+write note, and an audience check.
+
+71
+00:04:49,084 --> 00:04:54,435
+Then write tests for no token, a
+missing scope, and a token meant for another
+
+72
+00:04:54,435 --> 00:04:54,921
+server.
+
+73
+00:04:55,521 --> 00:05:00,775
+Bonus: add an undo last note tool,
+and a contract test for every tool.
+
+74
+00:05:06,575 --> 00:05:07,716
+Interview corner.
+
+75
+00:05:08,066 --> 00:05:13,464
+How would you design an MCP
+server that gives an AI access to files?
+
+76
+00:05:16,064 --> 00:05:20,753
+Default deny, with named
+folders, read-only unless marked writable.
+
+77
+00:05:21,103 --> 00:05:23,517
+Resolve then contain for every path.
+
+78
+00:05:23,867 --> 00:05:29,856
+Protected names, size limits, narrow
+write rules, helpful refusals, an audit log,
+
+79
+00:05:29,856 --> 00:05:33,775
+tests for every attack,
+and host approval for writes.
+
+80
+00:05:34,125 --> 00:05:38,432
+The trap: exposing the whole
+home folder, and trusting the prompt.
+
+81
+00:05:39,032 --> 00:05:42,054
+Second: why return
+refusals as tool errors?
+
+82
+00:05:44,654 --> 00:05:48,601
+Because the message reaches the
+model, so it can correct itself.
+
+83
+00:05:48,951 --> 00:05:52,902
+A generic exception only
+says, error executing tool.
+
+84
+00:05:53,252 --> 00:05:58,324
+The trap: leaking real paths or
+file contents inside error messages.
+
+85
+00:06:00,124 --> 00:06:01,431
+Module recap.
+
+86
+00:06:01,781 --> 00:06:08,039
+In MCP, hosts run clients, and
+clients talk Jason R P C to servers.
+
+87
+00:06:08,639 --> 00:06:14,771
+Servers offer tools, resources and
+prompts, and clients discover them at run time.
+
+88
+00:06:15,371 --> 00:06:21,077
+Write typed tools, with helpful errors,
+and never print in a standard I O server.
+
+89
+00:06:21,677 --> 00:06:27,307
+Treat third-party servers as
+untrusted: allow lists, fingerprints, and output
+
+90
+00:06:27,307 --> 00:06:27,819
+checks.
+
+91
+00:06:28,419 --> 00:06:34,707
+Remote servers need H T T P S, tokens,
+scopes, an audience check, and no token
+
+92
+00:06:34,707 --> 00:06:35,674
+passthrough.
+
+93
+00:06:36,274 --> 00:06:41,241
+Test in memory, on both
+protocol eras, and keep changes additive.
+
+94
+00:06:41,841 --> 00:06:46,246
+Congratulations: you've
+built a real, safe MCP server.
+
+95
+00:06:46,596 --> 00:06:50,676
+In the next module, we move on
+to embeddings and vector search.
+
+96
+00:06:57,276 --> 00:06:59,199
+That's the end of Module 8.
+
+97
+00:06:59,549 --> 00:07:01,219
+See you in Module 9.

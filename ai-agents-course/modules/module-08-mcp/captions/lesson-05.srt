@@ -1,0 +1,552 @@
+1
+00:00:00,900 --> 00:00:05,544
+So far our servers ran on your
+own computer, started by the host.
+
+2
+00:00:05,894 --> 00:00:11,788
+But many servers live on the network: a
+company's notes service, a ticket tracker, a
+
+3
+00:00:11,788 --> 00:00:12,419
+database.
+
+4
+00:00:12,769 --> 00:00:19,631
+In this lesson we put an MCP server on H
+T T P, and protect it properly, with OAuth
+
+5
+00:00:19,631 --> 00:00:23,186
+tokens, scopes, and
+clear trust boundaries.
+
+6
+00:00:24,986 --> 00:00:31,208
+By the end of this lesson, you will be
+able to explain when to use standard I O, and
+
+7
+00:00:31,208 --> 00:00:32,689
+when to use H T T P.
+
+8
+00:00:33,289 --> 00:00:37,391
+Describe OAuth roles,
+tokens and scopes in plain words.
+
+9
+00:00:37,991 --> 00:00:42,270
+Protect a Python MCP server
+with bearer tokens and scopes.
+
+10
+00:00:42,870 --> 00:00:48,196
+And draw the trust boundaries, including
+refusing tokens meant for another server.
+
+11
+00:00:49,996 --> 00:00:55,216
+With standard I O, the host starts the
+server as a subprocess on your machine.
+
+12
+00:00:55,566 --> 00:00:58,099
+One user, your permissions, no network.
+
+13
+00:00:58,449 --> 00:01:00,891
+Trust comes from the
+fact that you installed it.
+
+14
+00:01:01,491 --> 00:01:08,612
+With the H T T P transport, called
+streamable H T T P, the server is a web service
+
+15
+00:01:08,612 --> 00:01:11,998
+with one endpoint, usually slash M C P.
+
+16
+00:01:12,348 --> 00:01:18,943
+The JSON-RPC messages are
+exactly the same, sent as H T T P posts.
+
+17
+00:01:19,293 --> 00:01:24,932
+But now anyone on the network can knock,
+so every request must prove who it is, and
+
+18
+00:01:24,932 --> 00:01:26,562
+what it's allowed to do.
+
+19
+00:01:28,362 --> 00:01:32,012
+OAuth sounds scary, but
+think of a hotel key card.
+
+20
+00:01:32,362 --> 00:01:35,777
+The front desk checks who
+you are, and gives you a card.
+
+21
+00:01:36,127 --> 00:01:39,524
+That's the authorization
+server, and the access token.
+
+22
+00:01:39,874 --> 00:01:43,255
+The card only opens
+some doors, those are scopes.
+
+23
+00:01:43,605 --> 00:01:46,689
+It only works in this
+hotel, that's the audience.
+
+24
+00:01:47,039 --> 00:01:48,304
+And it expires.
+
+25
+00:01:48,654 --> 00:01:53,257
+The doors themselves, our MCP
+server, never see your passport.
+
+26
+00:01:53,607 --> 00:01:55,007
+They just check the card.
+
+27
+00:01:56,807 --> 00:01:58,237
+Here's the whole dance.
+
+28
+00:01:58,837 --> 00:02:02,323
+The client calls the
+MCP server without a token.
+
+29
+00:02:02,673 --> 00:02:08,335
+The server answers four oh one,
+unauthorized, and points to a small metadata
+
+30
+00:02:08,335 --> 00:02:13,998
+document: here's where you get
+tokens, and here are the scopes I understand.
+
+31
+00:02:14,598 --> 00:02:20,017
+The client sends you to the
+authorization server to log in, and comes back with an
+
+32
+00:02:20,017 --> 00:02:21,933
+access token for this server.
+
+33
+00:02:22,533 --> 00:02:26,773
+Now every request carries the
+token in an authorization header.
+
+34
+00:02:27,123 --> 00:02:31,129
+The MCP server checks it,
+and never sees your password.
+
+35
+00:02:32,929 --> 00:02:38,092
+An access token is a short-lived proof
+of permission, sent in a bearer header.
+
+36
+00:02:38,692 --> 00:02:43,261
+A scope says what the token may
+do, like read notes, or write notes.
+
+37
+00:02:43,861 --> 00:02:48,415
+The audience, or resource, says
+which server the token was made for.
+
+38
+00:02:49,015 --> 00:02:54,712
+And four oh one means no valid token,
+while four oh three means a valid token that
+
+39
+00:02:54,712 --> 00:02:56,449
+isn't allowed to do this.
+
+40
+00:02:58,249 --> 00:03:00,182
+Here's a protected notes server.
+
+41
+00:03:00,532 --> 00:03:05,614
+For the lesson, three made-up tokens:
+a reader, a writer, and one minted for a
+
+42
+00:03:05,614 --> 00:03:06,721
+different server.
+
+43
+00:03:07,071 --> 00:03:09,954
+Real servers never keep a list like this.
+
+44
+00:03:10,554 --> 00:03:16,296
+A token verifier turns a token into an
+identity and its scopes, or none if it's
+
+45
+00:03:16,296 --> 00:03:16,877
+invalid.
+
+46
+00:03:17,227 --> 00:03:23,514
+In real life, it checks a signed Jason
+Web Token, or asks the authorization server.
+
+47
+00:03:24,114 --> 00:03:30,071
+The auth settings say who issues tokens,
+which address is ours, the minimum scope to
+
+48
+00:03:30,071 --> 00:03:35,531
+connect at all, and, importantly, to
+refuse tokens that were made for another
+
+49
+00:03:35,531 --> 00:03:36,027
+server.
+
+50
+00:03:36,627 --> 00:03:40,364
+Inside a tool, get access
+token tells us who's calling.
+
+51
+00:03:40,714 --> 00:03:45,042
+Adding a note needs the write
+scope, so a reader gets a clear error.
+
+52
+00:03:45,642 --> 00:03:52,082
+And one argument switches the
+transport: streamable H T T P, on port eighty seven
+
+53
+00:03:52,082 --> 00:03:52,957
+sixty-five.
+
+54
+00:03:54,757 --> 00:03:59,232
+This demo starts the server,
+then knocks on its door five times.
+
+55
+00:03:59,582 --> 00:04:04,433
+With no token: four oh one, and
+a pointer to the metadata document.
+
+56
+00:04:04,783 --> 00:04:08,863
+The metadata names the
+authorization server and the scopes.
+
+57
+00:04:09,213 --> 00:04:10,877
+The reader token connects.
+
+58
+00:04:11,227 --> 00:04:17,131
+Who am I says riya's laptop, with read
+only, and adding a note is refused: needs
+
+59
+00:04:17,131 --> 00:04:18,460
+scope notes write.
+
+60
+00:04:18,810 --> 00:04:21,042
+The writer token can save the note.
+
+61
+00:04:21,392 --> 00:04:26,828
+The token made for another server is
+rejected with four oh one, even though it's
+
+62
+00:04:26,828 --> 00:04:27,372
+genuine.
+
+63
+00:04:27,722 --> 00:04:30,228
+And a made-up token is rejected too.
+
+64
+00:04:32,028 --> 00:04:33,867
+Pause the video and try this.
+
+65
+00:04:34,217 --> 00:04:39,368
+Add an admin token with a delete
+scope, and a delete note tool that needs it.
+
+66
+00:04:39,718 --> 00:04:41,796
+Then check which tokens can call it.
+
+67
+00:04:42,396 --> 00:04:44,278
+Least privilege, in practice.
+
+68
+00:04:51,078 --> 00:04:56,409
+A trust boundary is any line where data
+passes to someone you don't fully trust.
+
+69
+00:04:56,759 --> 00:04:58,603
+Each one needs its own check.
+
+70
+00:04:59,203 --> 00:05:02,398
+The model can be
+tricked, as we saw last lesson.
+
+71
+00:05:02,749 --> 00:05:05,285
+So the host asks you before risky calls.
+
+72
+00:05:05,885 --> 00:05:12,448
+The network is untrusted, so use H T T P
+S, and the server checks every token, and
+
+73
+00:05:12,448 --> 00:05:14,850
+every scope, on every request.
+
+74
+00:05:15,450 --> 00:05:20,469
+And if your server calls another
+A P I, it uses its own credentials.
+
+75
+00:05:20,819 --> 00:05:23,440
+Never forward the
+token the client sent you.
+
+76
+00:05:23,790 --> 00:05:26,590
+That token was made for you, not for them.
+
+77
+00:05:26,940 --> 00:05:31,783
+Passing it on is called token
+passthrough, and the MCP spec forbids it.
+
+78
+00:05:33,583 --> 00:05:35,214
+A remote server checklist.
+
+79
+00:05:35,564 --> 00:05:41,195
+H T T P S everywhere, and listen
+only on localhost while developing.
+
+80
+00:05:41,795 --> 00:05:46,647
+Validate every token: its
+signature, expiry, audience, and scopes.
+
+81
+00:05:47,247 --> 00:05:49,682
+Use separate scopes
+for reading and writing.
+
+82
+00:05:50,282 --> 00:05:53,048
+Never pass tokens
+through to other services.
+
+83
+00:05:53,648 --> 00:05:59,415
+And keep real tokens in environment
+variables or a secret store, never in code.
+
+84
+00:05:59,765 --> 00:06:02,867
+The tokens in this
+demo are made up on purpose.
+
+85
+00:06:04,667 --> 00:06:05,808
+Interview corner.
+
+86
+00:06:06,158 --> 00:06:09,140
+First: how does a client
+learn how to get a token?
+
+87
+00:06:11,740 --> 00:06:17,224
+The server answers four oh one, with a
+header pointing at its metadata, which lists
+
+88
+00:06:17,224 --> 00:06:19,867
+the authorization server and the scopes.
+
+89
+00:06:20,217 --> 00:06:22,699
+The client then does
+OAuth with that server.
+
+90
+00:06:23,049 --> 00:06:25,754
+The trap: hard-coding tokens everywhere.
+
+91
+00:06:26,354 --> 00:06:29,419
+Second: why must a
+server check a token's audience?
+
+92
+00:06:32,019 --> 00:06:36,010
+So a token made for another
+service can't be replayed against it.
+
+93
+00:06:36,360 --> 00:06:40,146
+And the server must never
+forward the client's token downstream.
+
+94
+00:06:40,496 --> 00:06:45,501
+The trap: accepting any validly
+signed token, whatever it was meant for.
+
+95
+00:06:47,301 --> 00:06:48,407
+Practice time.
+
+96
+00:06:48,757 --> 00:06:50,898
+Pause the video and work through these.
+
+97
+00:06:51,498 --> 00:06:57,389
+First: in the hotel story, which OAuth
+role is the front desk, the card, the door,
+
+98
+00:06:57,389 --> 00:06:58,969
+and the list of doors?
+
+99
+00:06:59,569 --> 00:07:03,021
+Second: add a list notes
+tool that needs the read scope.
+
+100
+00:07:03,621 --> 00:07:08,864
+Third: give the fake tokens an
+expiry time, and refuse expired ones.
+
+101
+00:07:09,464 --> 00:07:13,796
+And a scenario: your server
+calls GitHub on the user's behalf.
+
+102
+00:07:14,146 --> 00:07:15,750
+Which token should it use?
+
+103
+00:07:23,550 --> 00:07:24,409
+Quick check.
+
+104
+00:07:24,759 --> 00:07:28,068
+A valid reader token
+calls a tool that needs write.
+
+105
+00:07:28,418 --> 00:07:29,483
+What should happen?
+
+106
+00:07:35,683 --> 00:07:37,953
+Refuse it, for insufficient scope.
+
+107
+00:07:38,303 --> 00:07:43,146
+The token is valid, so it's not a
+four oh one, but it isn't allowed to write.
+
+108
+00:07:44,946 --> 00:07:46,125
+Second question.
+
+109
+00:07:46,475 --> 00:07:49,272
+Your server needs to call another A P I.
+
+110
+00:07:49,622 --> 00:07:51,482
+Which credentials should it use?
+
+111
+00:07:57,682 --> 00:08:00,060
+Its own credentials for that A P I.
+
+112
+00:08:00,410 --> 00:08:02,402
+Never forward the client's token.
+
+113
+00:08:04,202 --> 00:08:09,776
+Standard I O for local servers,
+streamable H T T P for shared ones.
+
+114
+00:08:10,376 --> 00:08:16,777
+In OAuth, an authorization server
+issues tokens, and the MCP server checks them.
+
+115
+00:08:17,377 --> 00:08:22,229
+Scopes limit what a token can do,
+and the audience limits where it works.
+
+116
+00:08:22,829 --> 00:08:26,664
+Check at every trust
+boundary, and never pass tokens through.
+
+117
+00:08:27,264 --> 00:08:33,589
+In the next lesson, we test MCP servers
+properly, and keep them compatible as the
+
+118
+00:08:33,589 --> 00:08:34,916
+protocol changes.
+
+119
+00:08:36,716 --> 00:08:38,041
+That's lesson five.
+
+120
+00:08:38,391 --> 00:08:39,924
+See you in the next one.

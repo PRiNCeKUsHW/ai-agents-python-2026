@@ -1,0 +1,186 @@
+module_title: Model Context Protocol (MCP)
+title: "Project, Part 2: Restricted File Assistant, Tools, Demo, Tests and Connecting to Claude"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 8 · Project
+    title: "Restricted File Assistant, part 2"
+    subtitle: The tools, a real demo, the tests, and connecting it to Claude.
+    say: >
+      In part one, we built the gate: the policy and safe path. Now we build the server on top of it: five tools, an audit log, a resource and a prompt.
+      Then we run a real demo, run the full test suite, connect the server to Claude, and wrap up the module.
+
+  - type: objectives
+    items:
+      - {text: "Build tools that never touch the disk without safe_path", say: "By the end of this lesson, you will be able to build tools that never touch the disk without going through safe path."}
+      - {text: "Turn refusals into helpful tool errors, and log every call", say: "Turn refusals into helpful tool errors, and log every call."}
+      - {text: "Run the server like a host does, and test it", say: "Run the server the way a host does, and test it."}
+      - {text: "Connect it to Claude Desktop and Claude Code", say: "And connect it to Claude Desktop and Claude Code."}
+
+  - type: code
+    chapter: The server
+    heading: "server.py: one helper for refusals and the audit log"
+    title: restricted_files/server.py
+    file: project/restricted-files/restricted_files/server.py
+    lines: "53-83"
+    steps:
+      - lines: "53-54"
+        note: "Shared argument types with descriptions: the model sees examples."
+        say: >
+          Two shared argument types, with descriptions and examples. Every tool that takes a folder or a path uses them, so the model sees the same guidance everywhere.
+      - lines: "57-65"
+        note: "build_server(policy): allow() and refuse() write the audit log."
+        say: >
+          Build server takes a policy, so tests can give it a temporary one. Two small helpers write the audit log: allow, and refuse, which also turns the refusal into a Tool Error starting with refused.
+      - lines: "67-78"
+        note: "safe_path first, then: is it a file? read at most the limit; UTF-8 only."
+        say: >
+          Reading a file: safe path first, always. Then, is it really a file? We read at most the size limit, never the whole file, and refuse anything that isn't U T F eight text.
+      - lines: "79-83"
+        note: "The model sees the RELATIVE path, never your real disk layout."
+        say: >
+          Any refusal is logged and sent to the model. On success, we return the path relative to the folder. The model never learns your real folder layout.
+
+  - type: code
+    heading: "The tools: listing, searching and writing safely"
+    title: restricted_files/server.py
+    file: project/restricted-files/restricted_files/server.py
+    lines: "85-168"
+    steps:
+      - lines: "85-89"
+        note: "list_folders: the model's starting point."
+        say: >
+          List folders is the model's starting point: just names, and whether each is writable.
+      - lines: "100-107"
+        note: "list_files hides protected names and symlinks, and caps the count."
+        say: >
+          List files hides protected names and symlinks, so the model never even learns they exist, and caps the number of entries.
+      - lines: "125-141"
+        note: "search_files walks without following links; skips secrets and big files."
+        say: >
+          Search files walks the folder without following symlinked folders, skips protected names and big files, trims each line, and stops at the result limit.
+      - lines: "152-163"
+        note: "write_note: file name only, .md or .txt, size limit, writable folder, no overwrite."
+        say: >
+          And write note is the only tool that changes anything, so it's the strictest. A file name only, no path. Only markdown or text. A size limit. Only a writable folder. And it never overwrites, unless asked to.
+
+  - type: terminal
+    chapter: The demo
+    heading: "The demo: a real stdio session"
+    title: terminal — restricted-files
+    cwd: project/restricted-files
+    alias: ~/projects/restricted-files
+    steps:
+      - cmd: python -m restricted_files demo | head -23
+        run: python -m restricted_files demo | sed -n 1,23p
+        say: >
+          The demo plays the host. It builds a throwaway sandbox, with a fake dot env file and a symlink pointing outside, launches our server as a real subprocess over standard I O, and makes real calls.
+          It connects with the newest protocol, and sees five tools. Two folders: docs, read-only, and notes, writable. The listing hides the dot env file and the symlink. Search finds two hits, and the F A Q reads normally.
+          Then six attacks: dot dot, an absolute path, the secret, the symlink, an unknown folder, and a write to the read-only folder. All refused, each with a reason the model can understand.
+          Finally a note is saved, and saving it again is refused, because it already exists.
+      - cmd: python -m restricted_files demo | tail -13
+        say: >
+          And here's the audit log the server wrote: one line for every call, allowed or refused, with the folder and the path. If something ever goes wrong, this is where you look.
+
+  - type: terminal
+    chapter: Tests
+    heading: "The full test suite, and a strict type check"
+    title: terminal — restricted-files
+    cwd: project/restricted-files
+    alias: ~/projects/restricted-files
+    steps:
+      - cmd: python -m pytest -q
+        run: python -m pytest -q -p no:cacheprovider
+        say: >
+          Fifty two tests pass in a few seconds. Path attacks, every tool, every refusal, size limits, the audit log, both protocol eras, and a real subprocess run of the demo.
+      - cmd: mypy --strict restricted_files tests
+        say: >
+          And my-pie, in strict mode, finds no type errors in ten files.
+
+  - type: code
+    chapter: Connecting to Claude
+    heading: "Claude Code and Claude Desktop"
+    title: connect.sh  (paths are examples)
+    lang: bash
+    code: |
+      # Claude Code: one command (use your own absolute paths)
+      claude mcp add files -- uv run --directory /Users/riya/projects/restricted-files \
+        python -m restricted_files serve \
+          --read docs=/Users/riya/Documents/course \
+          --write notes=/Users/riya/Documents/ai-notes \
+          --audit /Users/riya/Documents/ai-notes/audit.log
+
+      # Claude Desktop: the same command and args in claude_desktop_config.json
+      #   "mcpServers": { "files": { "command": "uv", "args": ["run", "--directory", ...] } }
+    steps:
+      - lines: "2-6"
+        note: "serve = what a host launches. Read-only docs, writable notes, an audit file."
+        say: >
+          To connect it to Claude Code, one command. The serve sub-command is what a host launches: a read-only docs folder, a writable notes folder, and an audit log file. Use your own absolute paths.
+      - lines: "8-9"
+        note: "Claude Desktop: same command and args in its config file."
+        say: >
+          For Claude Desktop, put the same command and arguments in its config file, like in lesson four, and restart it. Then ask, summarize the guide in my course folder, and watch the tools get called, each one asking for your approval.
+
+  - type: callout
+    kind: warn
+    title: "Keep the host's approval on for write_note"
+    body: "The server limits **where** writes go. The host's approval prompt decides **whether** they happen. Use both layers, and point `docs` at the **smallest** folder that does the job."
+    say: >
+      One last safety note. Our server limits where writes can go. The host's approval prompt decides whether they happen at all. Keep both layers on, and point docs at the smallest folder that does the job.
+
+  - type: callout
+    chapter: Extension challenge
+    kind: challenge
+    title: "Extension challenge: make it remote"
+    body: "Serve the assistant over **streamable HTTP** with bearer tokens: `files:read` for reading tools, `files:write` for `write_note`, audience-checked, plus tests for 401, missing scope and a wrong-audience token."
+    say: >
+      Here's your extension challenge. Combine this project with lesson five. Serve the file assistant over streamable H T T P, with tokens: a read scope for the reading tools, a write scope for write note, and an audience check. Then write tests for no token, a missing scope, and a token meant for another server.
+    items:
+      - {text: "Bonus: add an `undo_last_note` tool, and a contract test for every tool", say: "Bonus: add an undo last note tool, and a contract test for every tool.", pause: 4}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How would you design an MCP server that gives an AI access to files?"
+        a: "Default deny with named folders; read-only unless marked writable; resolve-then-contain path checks; protected names; size and result limits; narrow write rules; refusals as tool errors; an audit log; tests for every attack; host approval for writes."
+        trap: "Exposing the whole home directory and trusting the system prompt to keep the model away from secrets."
+        say_q: "Interview corner. How would you design an MCP server that gives an AI access to files?"
+        say_a: "Default deny, with named folders, read-only unless marked writable. Resolve then contain for every path. Protected names, size limits, narrow write rules, helpful refusals, an audit log, tests for every attack, and host approval for writes. The trap: exposing the whole home folder, and trusting the prompt."
+      - q: "Why return refusals as tool errors instead of raising generic exceptions?"
+        a: "A `ToolError` message reaches the model, so it can correct itself (pick an allowed folder, drop the `..`). Generic exceptions only say \"Error executing tool\"."
+        trap: "Leaking absolute paths or file contents in error messages."
+        say_q: "Second: why return refusals as tool errors?"
+        say_a: "Because the message reaches the model, so it can correct itself. A generic exception only says, error executing tool. The trap: leaking real paths or file contents inside error messages."
+
+  - type: recap
+    chapter: Module recap
+    heading: Module 8 recap
+    items:
+      - {text: "MCP: hosts run clients, clients talk JSON-RPC to servers", say: "Module recap. In MCP, hosts run clients, and clients talk Jason R P C to servers."}
+      - {text: "Servers offer tools, resources and prompts; clients discover them", say: "Servers offer tools, resources and prompts, and clients discover them at run time."}
+      - {text: "Typed tools, helpful errors, no print() on stdio", say: "Write typed tools, with helpful errors, and never print in a standard I O server."}
+      - {text: "Untrusted servers: allowlist, fingerprints, output checks", say: "Treat third-party servers as untrusted: allow lists, fingerprints, and output checks."}
+      - {text: "Remote: HTTPS, tokens, scopes, audience, no passthrough", say: "Remote servers need H T T P S, tokens, scopes, an audience check, and no token passthrough."}
+      - {text: "Test in memory, on both protocol eras; additive changes only", say: "Test in memory, on both protocol eras, and keep changes additive."}
+    outro: >
+      Congratulations: you've built a real, safe MCP server. In the next module, we move on to embeddings and vector search.
+
+  - type: links
+    chapter: Documentation
+    heading: Further reading
+    items:
+      - {title: "Model Context Protocol: specification and docs", url: modelcontextprotocol.io}
+      - {title: "MCP Python SDK", url: github.com/modelcontextprotocol/python-sdk}
+      - {title: "MCP security best practices", url: modelcontextprotocol.io/specification/latest/basic/security_best_practices}
+      - {title: "Claude Code: connecting MCP servers", url: code.claude.com/docs/en/mcp}
+      - {title: "OAuth 2.0 (plain-language guides)", url: oauth.net/2}
+      - {title: "OWASP: path traversal", url: owasp.org/www-community/attacks/Path_Traversal}
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 9
+    title: Embeddings and vector search
+    subtitle: Meaning as numbers, and a semantic search engine.
+    say: >
+      That's the end of Module 8. See you in Module 9.
