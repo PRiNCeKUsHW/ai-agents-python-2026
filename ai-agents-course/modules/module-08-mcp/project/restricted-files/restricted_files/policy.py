@@ -51,7 +51,9 @@ def parse_folder(spec: str, *, writable: bool = False) -> Folder:
     name, sep, raw = spec.partition("=")
     if not sep or not name.isidentifier():
         raise ValueError(f"expected NAME=PATH (NAME like docs or notes), got {spec!r}")
-    path = Path(raw).expanduser().resolve(strict=True)
+    path = Path(raw).expanduser().resolve()
+    if not path.exists():
+        raise FileNotFoundError(f"folder {raw!r} does not exist")
     if not path.is_dir():
         raise ValueError(f"{raw!r} is not a folder")
     return Folder(name=name, path=path, writable=writable)

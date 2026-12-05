@@ -71,7 +71,8 @@ async def run_demo() -> None:
             print("tools:", ", ".join(t.name for t in tools.tools))
 
             folders = await client.call_tool("list_folders", {})
-            print("folders:", folders.structured_content)
+            rows = (folders.structured_content or {}).get("result", [])
+            print("folders:", ", ".join(f"{f['name']} ({'writable' if f['writable'] else 'read-only'})" for f in rows))
             listing = await client.call_tool("list_files", {"folder": "docs"})
             names = [e["name"] for e in (listing.structured_content or {}).get("result", [])]
             print("docs:", ", ".join(names))

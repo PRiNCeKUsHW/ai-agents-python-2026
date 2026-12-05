@@ -152,6 +152,20 @@ PROJECT_CHECKS = {
         (".gitignore keeps .env and .venv out of a commit",
          r"git check-ignore -q .env && git check-ignore -q .venv && git add -A && ! git diff --cached --name-only | grep -qE '^\.env$|^\.venv/'"),
     ],
+    "restricted-files": [
+        ("mypy --strict", "{bin}/mypy --strict --no-incremental restricted_files tests"),
+        ("uv sync + uv run pytest (README)",
+         "env -u UV_NATIVE_TLS UV_SYSTEM_CERTS=1 uv sync -q && env -u UV_NATIVE_TLS UV_SYSTEM_CERTS=1 uv run pytest -q"),
+        ("demo: real stdio session, 6 attacks refused",
+         "test $({bin}/python -m restricted_files demo | grep -c '^REFUSED ') -eq 6"),
+        ("demo: secret and outside file never shown",
+         "! {bin}/python -m restricted_files demo | grep -qE 'fake-not-a-real-secret|private:'"),
+        ("demo: note saved, overwrite refused",
+         "out=$({bin}/python -m restricted_files demo) && echo \"$out\" | grep -q 'saved notes:summary.md' && "
+         "echo \"$out\" | grep -q 'again: refused'"),
+        ("serve with a missing folder exits 2",
+         "{bin}/python -m restricted_files serve --read docs=/no/such/dir; test $? -eq 2"),
+    ],
     "resilient-agent": [
         ("mypy --strict", "{bin}/mypy --strict --no-incremental resilient_agent"),
         ("uv sync + uv run pytest (README)",

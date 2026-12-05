@@ -1,0 +1,5 @@
+# the server needs only the official MCP Python SDK (uv users: uv sync)
+mcp==2.3.0
+# development tools
+pytest==9.2.0
+mypy==2.4.1

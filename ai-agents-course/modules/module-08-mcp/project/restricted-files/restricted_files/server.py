@@ -160,7 +160,7 @@ def build_server(policy: Policy) -> MCPServer:
                 raise Refused(f"note is {len(data)} bytes; the limit is {policy.max_write_bytes}")
             target = safe_path(policy, folder, name, write=True)
             if target.exists() and not overwrite:
-                raise Refused(f"{name!r} exists; set overwrite=true to replace it")
+                raise Refused(f"{name!r} exists; use overwrite=true")
         except Refused as err:
             raise refuse("write_note", f"{folder}:{name}", err) from None
         target.write_bytes(data)
