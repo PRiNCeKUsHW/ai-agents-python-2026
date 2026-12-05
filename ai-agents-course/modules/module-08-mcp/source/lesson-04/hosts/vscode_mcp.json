@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "notes": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--directory", "${workspaceFolder}/lesson-03", "python", "notes_server.py"]
+    }
+  }
+}

@@ -1,0 +1,255 @@
+module_title: Model Context Protocol (MCP)
+title: "What MCP Is: Hosts, Clients and Servers, and Why It Exists"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 1
+    title: What MCP is
+    subtitle: Hosts, clients and servers, and why a shared protocol exists.
+    say: >
+      Welcome to Module 8, the Model Context Protocol, or MCP.
+      So far, every tool your agents used was a Python function you wrote inside the agent itself.
+      In this module you'll learn the open standard that lets any AI app use tools written by anyone, and you'll build a real MCP server that gives an AI safe access to your files.
+
+  - type: objectives
+    items:
+      - {text: "Explain the problem MCP solves", say: "By the end of this lesson, you will be able to explain the problem MCP solves."}
+      - {text: "Name the three roles: host, client and server", say: "Name its three roles: the host, the client, and the server."}
+      - {text: "Run a real MCP server and connect to it from Python", say: "Run a real MCP server, and connect to it from Python."}
+      - {text: "Read the JSON-RPC messages that travel between them", say: "And read the actual JSON-RPC messages that travel between them."}
+
+  - type: callout
+    chapter: The problem
+    kind: analogy
+    title: "Before USB, every device had its own plug"
+    body: "Printers, keyboards and cameras each needed a different cable and driver. **USB** made one plug work everywhere. MCP does the same for AI apps and tools: build a tool **once**, use it from **any** app that speaks MCP."
+    say: >
+      Think back to before USB. Every printer, keyboard and camera had its own plug, and its own driver.
+      USB fixed that with one standard plug. Any device works with any computer.
+      MCP does the same thing for AI. You build a tool once, as an MCP server, and every AI app that speaks MCP can use it.
+
+  - type: compare
+    heading: "Without a standard, and with one"
+    left:
+      title: "Without MCP: every pair is custom work"
+      tone: coral
+      label: N × M
+      items:
+        - "3 AI apps × 4 tools = 12 custom integrations"
+        - "Each app wires up files, GitHub, a database... its own way"
+        - "A new tool means updating every app"
+    right:
+      title: "With MCP: one protocol in the middle"
+      tone: teal
+      label: N + M
+      items:
+        - "Each app speaks MCP once, as a client"
+        - "Each tool is written once, as a server"
+        - "3 apps + 4 servers = 7 pieces, all compatible"
+    steps:
+      - show: left
+        say: >
+          Without a standard, every AI app has to connect to every tool in its own way. Three apps and four tools means twelve separate integrations, and each one breaks in its own way.
+      - show: right
+        say: >
+          With MCP in the middle, each app learns the protocol once, and each tool is written once, as a server. Three apps plus four servers is just seven pieces, and they all work together.
+
+  - type: diagram
+    chapter: Hosts, clients, servers
+    heading: "The three roles in MCP"
+    nodes:
+      - {id: user, label: You, sub: ask a question, x: 150, y: 300, w: 200, tone: amber, shape: pill}
+      - {id: host, label: Host, sub: "Claude Desktop, an IDE, your agent", x: 520, y: 300, w: 330, tone: violet}
+      - {id: c1, label: Client 1, sub: "one per server", x: 920, y: 160, w: 230, tone: blue}
+      - {id: c2, label: Client 2, sub: "one per server", x: 920, y: 440, w: 230, tone: blue}
+      - {id: s1, label: Files server, sub: "your folders", x: 1340, y: 160, w: 280, tone: teal}
+      - {id: s2, label: GitHub server, sub: "issues, PRs", x: 1340, y: 440, w: 280, tone: teal}
+    edges:
+      - {from: user, to: host}
+      - {from: host, to: c1}
+      - {from: host, to: c2}
+      - {from: c1, to: s1}
+      - {from: c2, to: s2}
+    say: >
+      MCP has exactly three roles. Let's meet them.
+    steps:
+      - show: [user, host, "user->host"]
+        focus: [host]
+        say: >
+          The host is the AI application you talk to: Claude Desktop, Claude Code, an editor like Cursor or V S Code, or an agent you wrote yourself. The host holds the model and the conversation.
+      - show: [c1, c2, "host->c1", "host->c2"]
+        focus: [c1, c2]
+        say: >
+          Inside the host live clients. A client keeps one connection to one server. Two servers means two clients.
+      - show: [s1, s2, "c1->s1", "c2->s2"]
+        focus: [s1, s2]
+        caption: "Host = the app · Client = one connection · Server = the capabilities"
+        say: >
+          And a server is a small program that offers capabilities: tools to call, data to read, and prompt templates. A files server, a GitHub server, a database server. This module is about writing servers.
+
+  - type: table
+    heading: "Who does what"
+    columns: [Role, Example, "Its job"]
+    widths: [0.8, 1.5, 2]
+    rows:
+      - {cells: ["**Host**", "Claude Desktop, Claude Code, Cursor", "runs the model, shows the chat, asks you before risky calls"], say: "The host runs the model, shows the conversation, and asks you for permission before risky actions."}
+      - {cells: ["**Client**", "built into the host", "one connection: discovers a server's features, sends requests"], say: "The client handles one connection. It discovers what a server offers, and sends its requests."}
+      - {cells: ["**Server**", "your Python program", "offers tools, resources and prompts; does the actual work"], say: "And the server offers tools, resources and prompts, and does the real work, like reading a file."}
+      - {cells: ["**The model**", "Claude", "decides **which** tool to call; never runs it directly"], say: "Notice the model itself never runs a tool. It decides which tool to call, and with what arguments. The host and the server do the rest.", tone: amber}
+
+  - type: code
+    chapter: Your first server
+    heading: "The smallest useful MCP server"
+    title: hello_server.py
+    file: source/lesson-01/hello_server.py
+    say: >
+      Enough theory. Here is a complete MCP server in Python, using the official M C P S D K, version two point three.
+    steps:
+      - lines: "2-4"
+        note: "MCPServer from the official SDK (pip install mcp)."
+        say: >
+          We import M C P Server from the official package, and create a server called hello.
+      - lines: "7-10"
+        note: "A tool is a plain function. Name, type hints and docstring become its description."
+        say: >
+          A tool is just a Python function with a decorator. The function name, its type hints, and its docstring become the tool's description, which the model reads to decide when to use it.
+      - lines: "13-14"
+        note: "run() speaks MCP over stdio: requests in on stdin, answers out on stdout."
+        say: >
+          And run starts the server. By default it talks over standard I O: requests arrive on standard in, and answers go out on standard out. That's how a host on your computer launches a local server.
+
+  - type: run
+    heading: "Playing the host: connect, discover, call"
+    title: first_client.py
+    file: source/lesson-01/first_client.py
+    cwd: source/lesson-01
+    cmd: python first_client.py
+    steps:
+      - lines: "7"
+        note: "How to start the server: a command and its arguments."
+        say: >
+          Now we play the host's part. We tell the client how to start our server: a command, and its arguments.
+      - lines: "11"
+        note: "Client(...) launches the server as a subprocess and connects."
+        say: >
+          Opening the client launches the server as a subprocess, and connects to it.
+      - lines: "12-16"
+        out: "1-3"
+        note: "Discovery: the client asks what the server offers."
+        say: >
+          First, discovery. The client learns the server's name, the protocol version it speaks, and the list of tools, with their descriptions. Protocol version twenty twenty-six, oh seven, twenty-eight is the newest one.
+      - lines: "17-18"
+        out: "4"
+        note: "A tool call: name + arguments in, result out."
+        say: >
+          Then a tool call: a name and arguments go in, and the result comes back. That's exactly what Claude does when it uses one of your tools.
+
+  - type: callout
+    chapter: On the wire
+    kind: info
+    title: "What actually travels between them"
+    body: "MCP messages are **JSON-RPC 2.0**: small JSON objects with a `method`, `params` and an `id`. Every request gets a reply with the same `id`. Locally they travel over **stdio**; remotely over **HTTP** (lesson 5)."
+    say: >
+      What actually travels between the client and the server? Small JSON messages, in a format called JSON-RPC, version two.
+      Each request has a method name, parameters, and an i d. The reply carries the same i d, so the client knows which question it answers.
+
+  - type: terminal
+    heading: "Spying on the conversation"
+    title: terminal — lesson-01
+    cwd: source/lesson-01
+    alias: ~/mcp/lesson-01
+    steps:
+      - cmd: python peek_wire.py
+        say: >
+          This script puts a tiny spy between the client and the server, which records every message. Here's the whole conversation.
+          First, server slash discover: what can you do? Then tools slash list. Then tools slash call. Three requests, three replies. Notice there is no login, and no session to set up: the newest protocol version is stateless.
+      - cmd: python show_message.py
+        say: >
+          And here is the tools slash call message itself, exactly as it was sent. Method, tools slash call. Params, the tool name and its arguments. That's all an MCP tool call is.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add a second tool to `hello_server.py`: `add(a: int, b: int) -> int`. Change `first_client.py` to call it with 2 and 3. Do you need to change anything else?"
+    say: >
+      Pause the video and try this. Add a second tool to hello server: add, which takes two integers and returns their sum. Then call it from the client.
+      Notice what you don't need to change: the client discovers the new tool on its own.
+    items:
+      - {text: "Discovery means clients never hard-code a server's tool list.", say: "That's the power of discovery.", pause: 5}
+
+  - type: cards
+    chapter: Where MCP fits
+    heading: "MCP compared with what you already know"
+    cards:
+      - {tag: "Module 5", title: "Tool calling", body: "The model asks for a function call. MCP is how the host **finds and runs** those tools.", tone: blue, say: "How does MCP relate to what you already know? Tool calling, from earlier modules, is the model asking for a function. MCP is how the host finds and runs those functions, when they live in another program."}
+      - {tag: "REST API", title: "A web API", body: "Made for programs you write against. An MCP server **describes itself** to an AI, with schemas and descriptions.", tone: violet, say: "A normal web A P I is made for programmers. An MCP server describes itself, so an AI can use it without you writing glue code."}
+      - {tag: "Plugins", title: "App plugins", body: "Locked to one app. An MCP server works in **every** MCP host.", tone: teal, say: "And plugins are locked to one app. An MCP server works in every host that speaks MCP."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "What problem does MCP solve?"
+        a: "It turns N × M custom integrations between AI apps and tools into N + M: each app implements the client side once, each tool is written once as a server."
+        trap: "Saying MCP *is* tool calling. Tool calling is the model's decision; MCP is the protocol that connects hosts to tool providers."
+        say_q: "Interview corner. First question: what problem does MCP solve?"
+        say_a: "It turns N times M custom integrations into N plus M. Each app implements MCP once, and each tool is written once as a server. The trap: saying MCP is the same as tool calling. Tool calling is the model's decision. MCP is the plumbing that connects apps to tools."
+      - q: "What are the host, client and server?"
+        a: "Host: the AI application (it owns the model and asks the user for consent). Client: one connection inside the host to one server. Server: the program that offers tools, resources and prompts."
+        trap: "Thinking the model connects to the server directly. It never does; the host does."
+        say_q: "Second: what are the host, the client and the server?"
+        say_a: "The host is the AI application, which owns the model and asks you for consent. A client is one connection inside the host. A server offers tools, resources and prompts. The trap: thinking the model talks to the server directly. It never does."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Draw host, clients and servers for Claude Desktop using a files server and a calendar server", say: "First: draw the host, the clients, and the servers, for Claude Desktop using a files server and a calendar server."}
+      - {text: "Make `greet` take a second argument, `language`, with a default of \"en\"", say: "Second: give greet a second argument, language, with a default value of English."}
+      - {text: "Run `peek_wire.py` again: how many messages does one extra tool call add?", say: "Third: call the tool twice, run peek wire again, and count the messages."}
+      - {text: "Scenario: five apps and ten tools. How many integrations without MCP, and with it?", say: "And a scenario: five AI apps and ten tools. How many integrations without MCP, and how many with it?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "In MCP, who actually decides which tool to call?"
+    options: ["The server", "The client", "The model, inside the host", "The user, every time"]
+    answer: 2
+    explain: "The model chooses the tool and arguments. The host (often after asking you) sends the call through a client to the server, which runs it."
+    say_question: >
+      Quick check. In MCP, who decides which tool to call?
+    say_answer: >
+      The model, inside the host. The host then sends the call through a client, and the server runs it.
+
+  - type: quiz
+    number: 2
+    question: "What format are MCP messages?"
+    options: ["XML over SOAP", "JSON-RPC 2.0", "Protocol Buffers", "Plain text lines"]
+    answer: 1
+    explain: "Every MCP request and reply is a JSON-RPC 2.0 message with a method, params and an id."
+    say_question: >
+      Second question. What format are MCP messages?
+    say_answer: >
+      JSON-RPC, version two. A method, parameters, and an i d.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 1 recap
+    items:
+      - {text: "MCP is a standard plug between AI apps and tools: N + M, not N × M", say: "MCP is a standard plug between AI apps and tools."}
+      - {text: "Host = the app · client = one connection · server = the capabilities", say: "The host is the app, a client is one connection, and a server offers the capabilities."}
+      - {text: "A server tool is a typed, documented Python function", say: "A tool on a server is just a typed, documented Python function."}
+      - {text: "Messages are JSON-RPC: discover, list, call", say: "And the messages are JSON-RPC: discover, list, and call."}
+    outro: >
+      In the next lesson, we look at everything a server can offer: tools, resources and prompts.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 2
+    title: Tools, resources and prompts
+    subtitle: The three things a server offers, and how clients discover them.
+    say: >
+      That's lesson one. See you in the next one.

@@ -1,0 +1,238 @@
+module_title: Model Context Protocol (MCP)
+title: "Tools, Resources and Prompts: The Three Things an MCP Server Offers"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 2
+    title: Tools, resources and prompts
+    subtitle: The three things a server offers, and how a client discovers them.
+    say: >
+      In lesson one, our server offered a single tool. But an MCP server can offer three different kinds of things: tools, resources, and prompts.
+      In this lesson you'll learn what each one is for, who decides when it gets used, and how a client discovers all of them.
+
+  - type: objectives
+    items:
+      - {text: "Tell tools, resources and prompts apart", say: "By the end of this lesson, you will be able to tell tools, resources and prompts apart."}
+      - {text: "Know who controls each: the model, the app, or the user", say: "Know who controls each one: the model, the app, or the user."}
+      - {text: "Discover a server's capabilities from Python", say: "Discover everything a server offers, from Python."}
+      - {text: "Explain capability negotiation and protocol versions", say: "And explain capability negotiation and protocol versions."}
+
+  - type: callout
+    chapter: Three kinds of things
+    kind: analogy
+    title: "A library desk"
+    body: "**Tools** are the librarian's services: \"order this book for me\". **Resources** are the books on the shelf: you read them. **Prompts** are the request forms at the desk: ready-made ways to ask for something."
+    say: >
+      Picture a library help desk. The librarian offers services, like, order this book for me. Those are tools: they do something.
+      The books on the shelves are resources: you read them, and reading changes nothing.
+      And the request forms at the desk are prompts: ready-made ways to ask for something common.
+
+  - type: table
+    heading: "Who decides when each one is used"
+    columns: [Kind, "What it is", "Who controls it", Example]
+    widths: [0.8, 1.4, 1.2, 1.4]
+    rows:
+      - {cells: ["**Tool**", "an action: a function with arguments", "the **model** chooses to call it", "`search_files`, `create_issue`"], say: "A tool is an action: a function with arguments. The model decides when to call it, usually with your approval in the host.", tone: teal}
+      - {cells: ["**Resource**", "data to read, named by a URI", "the **app** (or you) attaches it", "`file:///notes.md`, `db://orders`"], say: "A resource is data to read, named by a U R I, like a web address. The application, or you, decide to attach it to the conversation.", tone: blue}
+      - {cells: ["**Prompt**", "a reusable message template", "the **user** picks it, e.g. a slash command", "`/summarize_file`, `/quiz_me`"], say: "And a prompt is a reusable message template. The user picks it, often as a slash command in the host.", tone: violet}
+
+  - type: code
+    chapter: One server, all three
+    heading: "study_server.py: a tool, resources and a prompt"
+    title: study_server.py
+    file: source/lesson-02/study_server.py
+    steps:
+      - lines: "9-13"
+        note: "@mcp.tool(): the model can call it. Defaults become optional arguments."
+        say: >
+          Here's one server offering all three. The tool, define, looks up a word in a glossary. Its second argument, short, has a default value, so it becomes optional.
+      - lines: "16-19"
+        note: "@mcp.resource(uri): fixed data at a fixed address."
+        say: >
+          A resource is decorated with its U R I. This one, syllabus colon slash slash module eight, always returns the lesson list.
+      - lines: "22-25"
+        note: "A URI template: {lesson} is filled in by whoever reads it."
+        say: >
+          A resource can also be a template. Curly braces mark a part the client fills in, so notes colon slash slash two reads the notes for lesson two.
+      - lines: "28-31"
+        note: "@mcp.prompt(): a message template with arguments."
+        say: >
+          And a prompt returns a message, built from its arguments. Here, quiz me asks the model for three quiz questions on any topic.
+
+  - type: run
+    chapter: Discovery
+    heading: "Discovery: ask the server what it offers"
+    title: explore.py
+    file: source/lesson-02/explore.py
+    cwd: source/lesson-02
+    cmd: python explore.py
+    say: >
+      A client never needs to know any of this in advance. It asks. Let's watch discovery happen.
+    steps:
+      - lines: "11-13"
+        out: "1"
+        note: "Capabilities: what kinds of things this server supports."
+        say: >
+          First, capabilities. The server announces which kinds of things it supports: prompts, resources and tools. A server with only tools would announce only tools.
+      - lines: "15-21"
+        out: "2-5"
+        note: "tools/list returns a JSON Schema for each tool's arguments."
+        say: >
+          Then tools slash list. Each tool comes with a schema for its arguments, built automatically from the type hints. term is a required string, and short is a boolean with a default of true. Then we call it.
+      - lines: "23-28"
+        out: "6-8"
+        note: "resources/list and resources/templates/list; then read one."
+        say: >
+          Next, resources and resource templates. We read notes colon slash slash two, and the template fills in lesson two.
+      - lines: "30-33"
+        out: "9-10"
+        note: "prompts/get returns ready-made messages for the conversation."
+        say: >
+          And finally prompts. Getting a prompt returns messages, ready to go into the conversation as if the user had typed them.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Add a resource `glossary://all` that returns every glossary term, one per line. Run `explore.py` again. Which line of the output changes, and why didn't you have to touch the client?"
+    say: >
+      Pause the video and try this. Add a resource, glossary colon slash slash all, that returns every term. Run explore again, and notice the client finds it on its own.
+    items:
+      - {text: "Discovery again: the client learns about new things at run time.", say: "Discovery again.", pause: 5}
+
+  - type: diagram
+    chapter: Capability negotiation
+    heading: "Capability negotiation: agree before you talk"
+    nodes:
+      - {id: client, label: Client, sub: "I can handle: elicitation", x: 330, y: 300, w: 380, tone: blue}
+      - {id: server, label: Server, sub: "I offer: tools, resources, prompts", x: 1250, y: 300, w: 460, tone: teal}
+      - {id: deal, label: "Both use only what both support", sub: "and the same protocol version", x: 790, y: 520, w: 520, tone: amber, shape: pill}
+    edges:
+      - {from: client, to: server, label: "my version + my capabilities"}
+      - {from: server, to: deal, label: "my capabilities"}
+      - {from: client, to: deal}
+    say: >
+      Before real work starts, both sides agree on what they can do. This is called capability negotiation.
+    steps:
+      - show: [client, server, "client->server"]
+        focus: [client]
+        say: >
+          The client sends its protocol version and its own capabilities, for example, I can show the user a form if you need more information.
+      - show: [deal, "server->deal", "client->deal"]
+        focus: [deal]
+        caption: "Never call what the other side didn't announce"
+        say: >
+          The server answers with its capabilities. From then on, each side only uses what the other announced. If a server has no prompts capability, a good client never asks it for prompts.
+
+  - type: compare
+    heading: "Two protocol eras, one server"
+    left:
+      title: "2025-11-25 and earlier: a handshake"
+      tone: blue
+      label: initialize
+      items:
+        - "Client sends `initialize`, server replies"
+        - "A session lives for the whole connection"
+        - "Still supported by many hosts"
+    right:
+      title: "2026-07-28: stateless discovery"
+      tone: teal
+      label: server/discover
+      items:
+        - "Version and capabilities ride on **every** request"
+        - "`server/discover` when the client wants the details"
+        - "No session to keep: easier to scale on HTTP"
+    steps:
+      - show: left
+        say: >
+          MCP has changed over time, and you'll meet both styles. Older versions, up to twenty twenty-five, eleven, twenty-five, start with an initialize handshake, and keep a session for the whole connection.
+      - show: right
+        say: >
+          The newest version, twenty twenty-six, oh seven, twenty-eight, is stateless. Each request carries the version and capabilities in its metadata, and server slash discover answers the big question when needed. No session to keep.
+
+  - type: terminal
+    heading: "The same server, both eras"
+    title: terminal — lesson-02
+    cwd: source/lesson-02
+    alias: ~/mcp/lesson-02
+    steps:
+      - cmd: python eras.py
+        say: >
+          The good news: the Python S D K speaks both. This script connects to our study server twice, in memory. The default mode picks the newest version. Legacy mode does the old handshake. Same server, no code changes. Your server works with old and new hosts alike.
+
+  - type: cards
+    chapter: Choosing the right kind
+    heading: "Tool, resource or prompt?"
+    cards:
+      - {tag: "Tool", title: "It does something or needs arguments", body: "Search, create, send, compute. The model decides when.", tone: teal, say: "So which one should you use? If it does something, or needs arguments to compute an answer, make it a tool."}
+      - {tag: "Resource", title: "It is data with an address", body: "A file, a record, a document. Read-only, no side effects.", tone: blue, say: "If it's data with an address, like a file or a record, and reading it changes nothing, make it a resource."}
+      - {tag: "Prompt", title: "It is a task users repeat", body: "\"Summarize this file\", \"review this PR\". The user picks it.", tone: violet, say: "And if it's a task people ask for again and again, like summarize this file, make it a prompt."}
+      - {tag: "Note", title: "Many hosts support tools best", body: "If unsure, start with a tool; add resources and prompts where hosts use them.", tone: amber, say: "One practical note: tools are the best supported kind across hosts. When in doubt, start with a tool."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "What's the difference between an MCP tool and a resource?"
+        a: "A tool is an action the **model** chooses to call, with arguments, and may have side effects. A resource is read-only data at a URI that the **application or user** attaches."
+        trap: "Exposing a destructive action as a resource, or making every read a tool even when the host could attach the data directly."
+        say_q: "Interview corner. First: what's the difference between an MCP tool and a resource?"
+        say_a: "A tool is an action the model chooses to call, with arguments, and it may change things. A resource is read-only data at a U R I, which the app or the user attaches. The trap: putting an action that changes things behind a resource."
+      - q: "What is capability negotiation?"
+        a: "Client and server exchange the protocol version and the features each supports, then use only what both support. In 2026-07-28 this travels with every request and via `server/discover`; earlier versions use the `initialize` handshake."
+        trap: "Assuming every server supports prompts or resources, and calling methods it never announced."
+        say_q: "Second: what is capability negotiation?"
+        say_a: "Client and server exchange their protocol version and the features they support, and then use only what both support. The trap: assuming every server supports everything, and calling methods it never announced."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Classify: \"send an email\", \"today's menu\", \"write a code review\", \"convert currency\"", say: "First: classify these as a tool, a resource or a prompt. Send an email. Today's menu. Write a code review. Convert currency."}
+      - {text: "Add a prompt `explain(term, level)` with a default level of \"beginner\"", say: "Second: add a prompt called explain, with a term, and a level that defaults to beginner."}
+      - {text: "Print the full JSON Schema of `define` with `json.dumps(tool.input_schema, indent=2)`", say: "Third: print the full Jason schema of the define tool."}
+      - {text: "Scenario: a server announces only `tools`. What should a client do about prompts?", say: "And a scenario: a server announces only tools. What should a client do about prompts?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "A user picks \"/summarize_file\" from a menu in their AI app. What is it on the server?"
+    options: ["A tool", "A resource", "A prompt", "A capability"]
+    answer: 2
+    explain: "Prompts are user-controlled message templates, often shown as slash commands."
+    say_question: >
+      Quick check. A user picks summarize file from a slash menu. What is it on the server?
+    say_answer: >
+      A prompt. Prompts are message templates that the user chooses.
+
+  - type: quiz
+    number: 2
+    question: "What does a client learn from capabilities?"
+    options: ["The user's name", "Which kinds of features the server supports", "The model's API key", "How fast the server is"]
+    answer: 1
+    explain: "Capabilities say which feature families (tools, resources, prompts...) the other side supports, so neither side calls what the other lacks."
+    say_question: >
+      Second question. What does a client learn from capabilities?
+    say_answer: >
+      Which kinds of features the server supports, so it never calls something that isn't there.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 2 recap
+    items:
+      - {text: "Tools: actions the model calls", say: "Tools are actions the model chooses to call."}
+      - {text: "Resources: read-only data at a URI · Prompts: templates the user picks", say: "Resources are read-only data at a U R I. Prompts are templates the user picks."}
+      - {text: "Discovery lists all three, with schemas, at run time", say: "Discovery lists all three, with their schemas, at run time."}
+      - {text: "Negotiation: agree on version and capabilities; the SDK speaks both eras", say: "And capability negotiation means both sides agree first. The Python S D K speaks both protocol eras."}
+    outro: >
+      In the next lesson, we build a real server: validation, error handling, and debugging with the inspector.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 3
+    title: Building an MCP server in Python
+    subtitle: Typed tools, good errors, and testing as you go.
+    say: >
+      That's lesson two. See you in the next one.

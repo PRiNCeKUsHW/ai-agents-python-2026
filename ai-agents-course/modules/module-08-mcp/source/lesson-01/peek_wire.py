@@ -27,4 +27,4 @@ for line in open("wire.log", encoding="utf-8"):
     if msg.get("method") == "tools/call":
         print("call:", msg["params"]["name"], msg["params"]["arguments"])
     elif msg.get("id") == 3:
-        print("reply:", msg["result"]["structuredContent"])
+        print("reply:", msg["result"]["structuredContent"]["result"])

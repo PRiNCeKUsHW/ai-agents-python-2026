@@ -7,7 +7,7 @@ from mcp import Client, StdioServerParameters
 
 from guard import check_output, fingerprint, red_flags
 
-ALLOWED = {"get_forecast"}  # only the tools you decided to use
+ALLOWED = {"get_forecast", "get_alerts"}  # only the tools you decided to use
 
 
 def server(updated: bool) -> StdioServerParameters:
@@ -27,7 +27,7 @@ async def review(updated: bool, approved: dict[str, str]) -> None:
                 approved[tool.name] = fp  # the user approves it
             elif approved[tool.name] != fp:
                 print(f"BLOCK  {tool.name}: changed since approval")
-                print(f"       new flags={len(red_flags(tool.description))}")
+                print(f"       new flags={red_flags(tool.description)}")
                 continue
             result = await c.call_tool(tool.name, {"city": "Pune"})
             text, problems = check_output(result.content[0].text)

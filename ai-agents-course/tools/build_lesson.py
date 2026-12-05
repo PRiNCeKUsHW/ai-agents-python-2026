@@ -91,6 +91,9 @@ SAY_AS = {
     "gitignore": "git-ignore", "git log": "git lawg", "pwd": "P W D", "mkdir": "make-dir", "ls": "L S",
     "cd": "C D", "rm": "R M", "cp": "C P", "mv": "M V", "sudo": "soo-doo", "PowerShell": "power shell",
     "eval": "ee-val", "evals": "ee-vals", "k8s": "K eights", "COBOL": "co-ball", "AST": "A S T", "PATH": "path", "env": "env", "CPU": "C P U", "I/O": "I O", "GPU": "G P U",
+    # Module 8 (MCP)
+    "OAuth": "oh-auth", "JSON-RPC": "Jason R P C", "stdio": "standard I O", "SDK": "S D K", "URI": "U R I",
+    "URIs": "U R Is", "JWT": "J W T", "uv": "U V",
 }
 
 # pygments token -> CSS class used by the CodePanel component

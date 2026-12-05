@@ -1,0 +1,555 @@
+1
+00:00:00,900 --> 00:00:04,152
+In lesson one, our
+server offered a single tool.
+
+2
+00:00:04,502 --> 00:00:10,699
+But an MCP server can offer three
+different kinds of things: tools, resources, and
+
+3
+00:00:10,699 --> 00:00:11,303
+prompts.
+
+4
+00:00:11,653 --> 00:00:16,980
+In this lesson you'll learn what each one
+is for, who decides when it gets used, and
+
+5
+00:00:16,980 --> 00:00:19,200
+how a client discovers all of them.
+
+6
+00:00:21,000 --> 00:00:26,195
+By the end of this lesson, you will be
+able to tell tools, resources and prompts
+
+7
+00:00:26,195 --> 00:00:26,584
+apart.
+
+8
+00:00:27,184 --> 00:00:31,151
+Know who controls each one:
+the model, the app, or the user.
+
+9
+00:00:31,751 --> 00:00:35,016
+Discover everything a
+server offers, from Python.
+
+10
+00:00:35,616 --> 00:00:40,015
+And explain capability
+negotiation and protocol versions.
+
+11
+00:00:41,815 --> 00:00:43,728
+Picture a library help desk.
+
+12
+00:00:44,078 --> 00:00:47,991
+The librarian offers
+services, like, order this book for me.
+
+13
+00:00:48,341 --> 00:00:50,488
+Those are tools: they do something.
+
+14
+00:00:50,838 --> 00:00:56,130
+The books on the shelves are resources:
+you read them, and reading changes nothing.
+
+15
+00:00:56,480 --> 00:01:01,725
+And the request forms at the desk are
+prompts: ready-made ways to ask for something
+
+16
+00:01:01,725 --> 00:01:02,167
+common.
+
+17
+00:01:03,967 --> 00:01:07,469
+A tool is an action: a
+function with arguments.
+
+18
+00:01:07,819 --> 00:01:12,680
+The model decides when to call it,
+usually with your approval in the host.
+
+19
+00:01:13,280 --> 00:01:18,409
+A resource is data to read,
+named by a U R I, like a web address.
+
+20
+00:01:18,759 --> 00:01:23,342
+The application, or you, decide
+to attach it to the conversation.
+
+21
+00:01:23,942 --> 00:01:26,982
+And a prompt is a
+reusable message template.
+
+22
+00:01:27,332 --> 00:01:30,962
+The user picks it, often as
+a slash command in the host.
+
+23
+00:01:32,762 --> 00:01:34,978
+Here's one server offering all three.
+
+24
+00:01:35,328 --> 00:01:38,656
+The tool, define, looks
+up a word in a glossary.
+
+25
+00:01:39,006 --> 00:01:43,838
+Its second argument, short, has a
+default value, so it becomes optional.
+
+26
+00:01:44,438 --> 00:01:47,529
+A resource is decorated with its U R I.
+
+27
+00:01:47,879 --> 00:01:53,930
+This one, syllabus colon slash slash
+module eight, always returns the lesson list.
+
+28
+00:01:54,530 --> 00:01:56,662
+A resource can also be a template.
+
+29
+00:01:57,012 --> 00:02:02,814
+Curly braces mark a part the client
+fills in, so notes colon slash slash two reads
+
+30
+00:02:02,814 --> 00:02:04,583
+the notes for lesson two.
+
+31
+00:02:05,183 --> 00:02:08,969
+And a prompt returns a
+message, built from its arguments.
+
+32
+00:02:09,319 --> 00:02:13,633
+Here, quiz me asks the model for
+three quiz questions on any topic.
+
+33
+00:02:15,433 --> 00:02:18,681
+A client never needs to
+know any of this in advance.
+
+34
+00:02:19,031 --> 00:02:19,944
+It asks.
+
+35
+00:02:20,294 --> 00:02:22,199
+Let's watch discovery happen.
+
+36
+00:02:22,799 --> 00:02:24,319
+First, capabilities.
+
+37
+00:02:24,669 --> 00:02:30,017
+The server announces which kinds of
+things it supports: prompts, resources and
+
+38
+00:02:30,017 --> 00:02:30,428
+tools.
+
+39
+00:02:30,778 --> 00:02:34,089
+A server with only tools
+would announce only tools.
+
+40
+00:02:34,689 --> 00:02:36,314
+Then tools slash list.
+
+41
+00:02:36,664 --> 00:02:42,501
+Each tool comes with a schema for its
+arguments, built automatically from the type
+
+42
+00:02:42,501 --> 00:02:48,195
+hints. term is a required string, and
+short is a boolean with a default of true.
+
+43
+00:02:48,545 --> 00:02:49,658
+Then we call it.
+
+44
+00:02:50,258 --> 00:02:52,838
+Next, resources and resource templates.
+
+45
+00:02:53,188 --> 00:02:58,295
+We read notes colon slash slash two,
+and the template fills in lesson two.
+
+46
+00:02:58,895 --> 00:03:00,302
+And finally prompts.
+
+47
+00:03:00,652 --> 00:03:06,344
+Getting a prompt returns messages, ready
+to go into the conversation as if the user
+
+48
+00:03:06,344 --> 00:03:07,373
+had typed them.
+
+49
+00:03:09,173 --> 00:03:11,012
+Pause the video and try this.
+
+50
+00:03:11,362 --> 00:03:16,508
+Add a resource, glossary colon
+slash slash all, that returns every term.
+
+51
+00:03:16,858 --> 00:03:20,979
+Run explore again, and notice
+the client finds it on its own.
+
+52
+00:03:21,579 --> 00:03:22,871
+Discovery again.
+
+53
+00:03:29,671 --> 00:03:33,822
+Before real work starts, both
+sides agree on what they can do.
+
+54
+00:03:34,172 --> 00:03:36,908
+This is called capability negotiation.
+
+55
+00:03:37,508 --> 00:03:43,216
+The client sends its protocol version
+and its own capabilities, for example, I can
+
+56
+00:03:43,216 --> 00:03:46,697
+show the user a form if
+you need more information.
+
+57
+00:03:47,297 --> 00:03:49,918
+The server answers with its capabilities.
+
+58
+00:03:50,269 --> 00:03:54,256
+From then on, each side only
+uses what the other announced.
+
+59
+00:03:54,606 --> 00:04:00,051
+If a server has no prompts capability,
+a good client never asks it for prompts.
+
+60
+00:04:01,851 --> 00:04:06,174
+MCP has changed over time,
+and you'll meet both styles.
+
+61
+00:04:06,524 --> 00:04:11,918
+Older versions, up to twenty
+twenty-five, eleven, twenty-five, start with an
+
+62
+00:04:11,918 --> 00:04:16,603
+initialize handshake, and keep a
+session for the whole connection.
+
+63
+00:04:17,203 --> 00:04:21,835
+The newest version, twenty
+twenty-six, oh seven, twenty-eight, is stateless.
+
+64
+00:04:22,185 --> 00:04:27,809
+Each request carries the version and
+capabilities in its metadata, and server slash
+
+65
+00:04:27,809 --> 00:04:30,927
+discover answers the
+big question when needed.
+
+66
+00:04:31,277 --> 00:04:32,687
+No session to keep.
+
+67
+00:04:34,487 --> 00:04:37,983
+The good news: the
+Python S D K speaks both.
+
+68
+00:04:38,333 --> 00:04:41,836
+This script connects to our
+study server twice, in memory.
+
+69
+00:04:42,186 --> 00:04:44,689
+The default mode picks the newest version.
+
+70
+00:04:45,039 --> 00:04:47,503
+Legacy mode does the old handshake.
+
+71
+00:04:47,853 --> 00:04:50,070
+Same server, no code changes.
+
+72
+00:04:50,420 --> 00:04:53,249
+Your server works with
+old and new hosts alike.
+
+73
+00:04:55,049 --> 00:04:56,723
+So which one should you use?
+
+74
+00:04:57,073 --> 00:05:02,151
+If it does something, or needs
+arguments to compute an answer, make it a tool.
+
+75
+00:05:02,751 --> 00:05:07,967
+If it's data with an address, like a
+file or a record, and reading it changes
+
+76
+00:05:07,967 --> 00:05:09,864
+nothing, make it a resource.
+
+77
+00:05:10,464 --> 00:05:16,081
+And if it's a task people ask for again
+and again, like summarize this file, make it
+
+78
+00:05:16,081 --> 00:05:16,683
+a prompt.
+
+79
+00:05:17,283 --> 00:05:22,018
+One practical note: tools are
+the best supported kind across hosts.
+
+80
+00:05:22,368 --> 00:05:24,280
+When in doubt, start with a tool.
+
+81
+00:05:26,080 --> 00:05:27,222
+Interview corner.
+
+82
+00:05:27,571 --> 00:05:31,858
+First: what's the difference
+between an MCP tool and a resource?
+
+83
+00:05:34,458 --> 00:05:40,201
+A tool is an action the model chooses
+to call, with arguments, and it may change
+
+84
+00:05:40,201 --> 00:05:40,703
+things.
+
+85
+00:05:41,053 --> 00:05:47,011
+A resource is read-only data at a U R
+I, which the app or the user attaches.
+
+86
+00:05:47,361 --> 00:05:51,667
+The trap: putting an action that
+changes things behind a resource.
+
+87
+00:05:52,267 --> 00:05:54,991
+Second: what is capability negotiation?
+
+88
+00:05:57,591 --> 00:06:03,610
+Client and server exchange their protocol
+version and the features they support, and
+
+89
+00:06:03,610 --> 00:06:05,903
+then use only what both support.
+
+90
+00:06:06,253 --> 00:06:11,711
+The trap: assuming every server
+supports everything, and calling methods it never
+
+91
+00:06:11,711 --> 00:06:12,384
+announced.
+
+92
+00:06:14,184 --> 00:06:15,291
+Practice time.
+
+93
+00:06:15,641 --> 00:06:17,782
+Pause the video and work through these.
+
+94
+00:06:18,382 --> 00:06:22,368
+First: classify these as a
+tool, a resource or a prompt.
+
+95
+00:06:22,718 --> 00:06:23,874
+Send an email.
+
+96
+00:06:24,224 --> 00:06:25,493
+Today's menu.
+
+97
+00:06:25,843 --> 00:06:27,152
+Write a code review.
+
+98
+00:06:27,502 --> 00:06:28,771
+Convert currency.
+
+99
+00:06:29,371 --> 00:06:34,339
+Second: add a prompt called explain,
+with a term, and a level that defaults to
+
+100
+00:06:34,339 --> 00:06:34,912
+beginner.
+
+101
+00:06:35,512 --> 00:06:39,007
+Third: print the full
+Jason schema of the define tool.
+
+102
+00:06:39,607 --> 00:06:43,178
+And a scenario: a
+server announces only tools.
+
+103
+00:06:43,528 --> 00:06:45,600
+What should a client do about prompts?
+
+104
+00:06:53,400 --> 00:06:54,259
+Quick check.
+
+105
+00:06:54,609 --> 00:06:57,674
+A user picks summarize
+file from a slash menu.
+
+106
+00:06:58,024 --> 00:06:59,475
+What is it on the server?
+
+107
+00:07:05,675 --> 00:07:06,555
+A prompt.
+
+108
+00:07:06,905 --> 00:07:10,085
+Prompts are message
+templates that the user chooses.
+
+109
+00:07:11,885 --> 00:07:13,064
+Second question.
+
+110
+00:07:13,414 --> 00:07:15,975
+What does a client
+learn from capabilities?
+
+111
+00:07:22,175 --> 00:07:27,203
+Which kinds of features the server
+supports, so it never calls something that isn't
+
+112
+00:07:27,203 --> 00:07:27,566
+there.
+
+113
+00:07:29,366 --> 00:07:32,397
+Tools are actions the
+model chooses to call.
+
+114
+00:07:32,997 --> 00:07:36,422
+Resources are read-only data at a U R I.
+
+115
+00:07:36,772 --> 00:07:38,940
+Prompts are templates the user picks.
+
+116
+00:07:39,540 --> 00:07:43,500
+Discovery lists all three,
+with their schemas, at run time.
+
+117
+00:07:44,100 --> 00:07:48,503
+And capability negotiation
+means both sides agree first.
+
+118
+00:07:48,853 --> 00:07:52,659
+The Python S D K
+speaks both protocol eras.
+
+119
+00:07:53,259 --> 00:07:58,082
+In the next lesson, we build a real
+server: validation, error handling, and
+
+120
+00:07:58,082 --> 00:07:59,947
+debugging with the inspector.
+
+121
+00:08:01,747 --> 00:08:03,008
+That's lesson two.
+
+122
+00:08:03,358 --> 00:08:04,891
+See you in the next one.

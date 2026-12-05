@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "uv",
+      "args": ["run", "--directory", "/Users/riya/mcp/lesson-03", "python", "notes_server.py"]
+    },
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/riya/Documents/course"]
+    }
+  }
+}

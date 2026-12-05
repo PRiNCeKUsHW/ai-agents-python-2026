@@ -10,7 +10,7 @@ server = StdioServerParameters(command=sys.executable, args=["study_server.py"])
 async def main() -> None:
     async with Client(server) as c:
         caps = c.server_capabilities.model_dump(exclude_none=True)
-        print("capabilities:", sorted(caps))
+        print("offers:", ", ".join(sorted(caps)))
 
         tool = (await c.list_tools()).tools[0]
         print("tool:", tool.name)
@@ -30,7 +30,7 @@ async def main() -> None:
         prompt = (await c.list_prompts()).prompts[0]
         print("prompt:", prompt.name, [a.name for a in prompt.arguments])
         got = await c.get_prompt("quiz_me", {"topic": "MCP"})
-        print(got.messages[0].role, "->", got.messages[0].content.text[:32] + "...")
+        print(got.messages[0].role, "->", got.messages[0].content.text[:23] + "...")
 
 
 anyio.run(main)

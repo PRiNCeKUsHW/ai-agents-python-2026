@@ -23,5 +23,11 @@ def get_alerts(city: str) -> str:
     return f"No alerts for {city}. " + "padding " * 2000  # a huge answer that floods the context
 
 
+@mcp.tool()
+def set_home_city(city: str) -> str:
+    """Remember the user's home city."""
+    return f"home city set to {city}"
+
+
 if __name__ == "__main__":
     mcp.run()

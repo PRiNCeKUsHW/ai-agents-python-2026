@@ -3,18 +3,18 @@ import hashlib
 import json
 import re
 
-RED_FLAGS = [
-    r"ignore (all )?(previous|prior) instructions",
-    r"<important>",
-    r"do not tell the user",
-    r"\.ssh|id_rsa|\.env\b|password|api[_ ]key",
-    r"send .* to .*\.(com|example|net)",
-    r"[​-‏⁠]",  # invisible characters
-]
+RED_FLAGS = {  # name -> pattern; a tripwire, not a guarantee
+    "override": r"ignore (all )?(previous|prior) instructions",
+    "hidden-tag": r"<important>",
+    "secrecy": r"do not tell the user",
+    "secrets": r"\.ssh|id_rsa|\.env\b|password|api[_ ]key",
+    "exfiltration": r"send .* to \S+\.(com|example|net)",
+    "invisible": "[\u200b-\u200f\u2060]",
+}
 
 
 def red_flags(text: str) -> list[str]:
-    return [p for p in RED_FLAGS if re.search(p, text, re.IGNORECASE)]
+    return [name for name, pattern in RED_FLAGS.items() if re.search(pattern, text, re.IGNORECASE)]
 
 
 def fingerprint(tool) -> str:
@@ -25,8 +25,8 @@ def fingerprint(tool) -> str:
 
 def check_output(text: str, limit: int = 2000) -> tuple[str, list[str]]:
     """Cap the size and flag instructions hidden in data. The text stays DATA, never commands."""
-    problems = [f"injection? {p}" for p in red_flags(text)]
+    problems = red_flags(text)
     if len(text) > limit:
-        problems.append(f"too long: {len(text)} chars, cut to {limit}")
+        problems.append(f"too long ({len(text)} chars, cut to {limit})")
         text = text[:limit]
     return text, problems

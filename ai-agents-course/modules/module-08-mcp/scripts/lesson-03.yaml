@@ -1,0 +1,211 @@
+module_title: Model Context Protocol (MCP)
+title: "Building an MCP Server in Python: Typed Tools, Validation and Errors"
+scenes:
+  - type: title
+    chapter: Introduction
+    kicker: Module 8 · Lesson 3
+    title: Building an MCP server in Python
+    subtitle: Typed tools, structured results, validation and good errors.
+    say: >
+      Time to build a real server. In this lesson we write a small notes server, step by step: tools with validated arguments, structured results, errors that help the model, a resource, and a prompt.
+
+  - type: objectives
+    items:
+      - {text: "Set up an MCP server project with uv", say: "By the end of this lesson, you will be able to set up an MCP server project with U V."}
+      - {text: "Write tools whose arguments are validated for you", say: "Write tools whose arguments are validated for you."}
+      - {text: "Return structured results with Pydantic models", say: "Return structured results with pie-dantic models."}
+      - {text: "Turn failures into errors the model can act on", say: "And turn failures into errors the model can understand and act on."}
+
+  - type: terminal
+    chapter: Project setup
+    heading: "A new server project"
+    title: terminal — projects
+    cwd: tmp:notes
+    alias: ~/projects
+    steps:
+      - cmd: uv init notes-server
+        run: uv init -q notes-server && ls notes-server
+        say: >
+          We start with U V, like in earlier modules. U V init creates the project folder, with a pie-project dot toml file.
+      - cmd: cd notes-server && uv add mcp==2.3.0
+        run: cd notes-server && uv add mcp==2.3.0 2>&1 | grep -v "^Resolved\|^Prepared\|^Installed\|^Using\|^Creating\|^ + \|VIRTUAL_ENV\|^Audited"; grep mcp pyproject.toml
+        say: >
+          Then U V add installs the official M C P package, pinned to version two point three point oh, and records it in the project file. Pinning matters here: MCP is moving fast.
+
+  - type: code
+    chapter: Typed tools
+    heading: "Arguments: type hints become a validated schema"
+    title: notes_server.py
+    file: source/lesson-03/notes_server.py
+    lines: "1-31"
+    steps:
+      - lines: "8"
+        note: "instructions: a short hint the host can show the model. log_level keeps logs quiet."
+        say: >
+          We create the server with a name and short instructions, which hosts can pass to the model.
+      - lines: "11-14"
+        note: "A Pydantic model describes what a tool returns."
+        say: >
+          A pie-dantic model describes a note: an i d, a title, and tags. We'll return it from our tools.
+      - lines: "21-26"
+        note: "Annotated + Field: min and max length, and a description, all in the schema."
+        say: >
+          Look at add note's arguments. Title isn't just a string. Annotated with Field, it must be between one and eighty characters, and it gets a description. Tags has a default, so it's optional.
+          All of this goes into the tool's schema, so the model sees the rules before it calls, and the S D K checks them before your code runs.
+      - lines: "27-30"
+        note: "Return the model: clients get structured JSON, not just text."
+        say: >
+          The docstring is the description the model reads. And because we return a Note, clients get structured Jason back, not just a blob of text.
+
+  - type: code
+    chapter: Errors that help
+    heading: "Two kinds of failure"
+    title: notes_server.py
+    file: source/lesson-03/notes_server.py
+    lines: "33-62"
+    first_line: 33
+    steps:
+      - lines: "39-44"
+        note: "ToolError: an expected problem. Its message reaches the model."
+        say: >
+          Now errors. When something expected goes wrong, like a note that doesn't exist, raise a Tool Error with a helpful message. The message reaches the model, so tell it what to do next: call find notes for the right i ds.
+      - lines: "47-50"
+        note: "A bug on purpose: dividing by zero when there are no notes."
+        say: >
+          And here's a bug, on purpose. With no notes, this divides by zero. Let's see what the model gets in each case.
+      - lines: "53-56"
+        note: "A resource template; {note_id} is converted to int for you."
+        say: >
+          We also add a resource template, so an app can attach a note as context. The i d in the U R I is converted to an integer for us.
+      - lines: "59-62"
+        note: "A prompt that tells the model which tools to use."
+        say: >
+          And a prompt, revise, that asks the model to use our tools to quiz you.
+
+  - type: terminal
+    chapter: Trying it out
+    heading: "What the model actually receives"
+    title: terminal — lesson-03
+    cwd: source/lesson-03
+    alias: ~/mcp/lesson-03
+    steps:
+      - cmd: python try_notes.py
+        say: >
+          This script calls the server in memory, exactly like a client would. Let's read the results line by line.
+          The crash: the model only gets, error executing tool average length. No reason, no hint. Internal details stay hidden, which is safe, but the model can't fix anything.
+          The saved note comes back as structured data. Its tag was lower-cased by our code.
+          Finding notes by tag works.
+          The missing note gives a Tool Error, and this time the model gets our message, including the hint to call find notes.
+          And the empty title never reached our function. The S D K rejected it: string should have at least one character.
+
+  - type: table
+    heading: "Which failure is which"
+    columns: ["What happened", "The model sees", "Your job"]
+    widths: [1.4, 1.6, 1.6]
+    rows:
+      - {cells: ["Bad arguments", "the validation message", "nothing: the schema did it"], say: "Bad arguments are rejected by the schema, with a clear message. Nothing for you to do.", tone: teal}
+      - {cells: ["Expected problem", "your `ToolError` text", "say what is wrong **and** what to try"], say: "For expected problems, raise a Tool Error, and say what's wrong and what to try instead.", tone: amber}
+      - {cells: ["A bug", "\"Error executing tool X\"", "fix it; check logs on stderr"], say: "And a bug gives only a generic message. That's your signal to fix the code, using the logs.", tone: coral}
+
+  - type: callout
+    chapter: Rules for stdio servers
+    kind: warn
+    title: "Never print() in a stdio server"
+    body: "On stdio, **stdout carries the protocol**. A stray `print()` corrupts the JSON-RPC stream and the host disconnects. Log with `logging` (it goes to **stderr**), or write to a file."
+    say: >
+      One rule catches almost everyone. In a server that talks over standard I O, standard out carries the protocol messages. A single stray print statement corrupts the stream, and the host disconnects.
+      So never print. Use the logging module, which writes to standard error, or write to a file.
+
+  - type: callout
+    kind: info
+    title: "Debugging with the MCP Inspector"
+    body: "`uv run mcp dev notes_server.py` opens the **MCP Inspector** in your browser: list tools, call them with a form, read resources, and see every message. It needs Node.js."
+    say: >
+      For debugging, the S D K includes a developer command, M C P dev, which opens the MCP Inspector in your browser. You can list tools, call them with a form, read resources, and watch every message. It needs Node J S installed.
+
+  - type: callout
+    kind: tip
+    title: "Pause and try"
+    body: "Fix `average_length`: when there are no notes, raise `ToolError(\"no notes yet; add one with add_note\")`. Run `try_notes.py` again: what does the first line say now?"
+    say: >
+      Pause the video and fix the bug. When there are no notes, raise a Tool Error that tells the model to add one first. Then run try notes again, and read the first line.
+    items:
+      - {text: "A good error message names the next step.", say: "A good error names the next step.", pause: 5}
+
+  - type: cards
+    chapter: Good tool design
+    heading: "What makes a tool easy for a model to use"
+    cards:
+      - {tag: "Name", title: "Clear verb_noun names", body: "`read_note`, not `rn` or `do_stuff`.", tone: teal, say: "Good tools are easy for a model to pick. Use clear verb and noun names, like read note."}
+      - {tag: "Docstring", title: "Say when to use it", body: "One sentence: what it does and what it returns.", tone: blue, say: "Write a docstring that says what it does and what it returns. The model reads it every time."}
+      - {tag: "Arguments", title: "Few, typed, constrained", body: "Limits and defaults in the schema, not in prose.", tone: violet, say: "Keep arguments few, typed, and constrained, with limits in the schema."}
+      - {tag: "Output", title: "Small and structured", body: "Return only what's needed; cap long text.", tone: amber, say: "And return small, structured results. Huge outputs fill the model's context."}
+
+  - type: interview
+    chapter: Interview corner
+    items:
+      - q: "How do MCP servers validate tool arguments?"
+        a: "The SDK builds a JSON Schema from the function's type hints and `Field` constraints; the client sees it in `tools/list`, and the server validates every call before your function runs."
+        trap: "Re-checking every type by hand inside the function, or accepting `dict` arguments with no schema."
+        say_q: "Interview corner. First: how do MCP servers validate tool arguments?"
+        say_a: "The S D K builds a Jason schema from the type hints and Field rules. The model sees it, and the server checks every call before your function runs. The trap: accepting a loose dictionary with no schema."
+      - q: "What's the difference between a tool error and a protocol error?"
+        a: "A tool error (`ToolError`, `isError: true`) is a normal result the model reads and can recover from. A protocol error is a JSON-RPC error (unknown method, malformed request) handled by the client, not the model."
+        trap: "Raising generic exceptions for expected problems, so the model only sees \"Error executing tool\"."
+        say_q: "Second: what's the difference between a tool error and a protocol error?"
+        say_a: "A tool error is a normal result, marked as an error, which the model reads and can recover from. A protocol error is a Jason R P C error, like an unknown method, handled by the client. The trap: raising generic exceptions for expected problems, so the model learns nothing."
+
+  - type: callout
+    chapter: Practice
+    kind: practice
+    title: "Try these before the next lesson"
+    body: "Easy to hard. Answers are in the module's quiz.md."
+    say: >
+      Practice time. Pause the video and work through these.
+    items:
+      - {text: "Limit `tags` to at most 5 items with `Field(max_length=5)`", say: "First: limit tags to at most five items."}
+      - {text: "Add `delete_note(note_id)` that raises a helpful `ToolError` for unknown ids", say: "Second: add delete note, with a helpful Tool Error for unknown i ds."}
+      - {text: "Log every call to stderr with `logging`, then add a `print()` and see what breaks", say: "Third: log every call to standard error. Then add a print, run the server from a host, and see what breaks."}
+      - {text: "Scenario: the model keeps calling `read_note` with titles instead of ids. Fix it without changing the model.", say: "And a scenario: the model keeps calling read note with titles instead of i ds. How do you fix that without changing the model?", pause: 6}
+
+  - type: quiz
+    chapter: Quick check
+    number: 1
+    question: "A tool raises ZeroDivisionError. What does the model see?"
+    options: ["The full traceback", "\"Error executing tool X\" only", "Nothing; the call hangs", "The server restarts"]
+    answer: 1
+    explain: "Unexpected exceptions are hidden behind a generic message. Use ToolError for messages the model should read."
+    say_question: >
+      Quick check. A tool raises a zero division error. What does the model see?
+    say_answer: >
+      Only, error executing tool, and the tool's name. To give the model a useful message, raise a Tool Error.
+
+  - type: quiz
+    number: 2
+    question: "Why is print() dangerous in a stdio MCP server?"
+    options: ["It is slow", "stdout carries the JSON-RPC messages", "It needs a flush", "Hosts hide it"]
+    answer: 1
+    explain: "Anything written to stdout is read as protocol. Log to stderr instead."
+    say_question: >
+      Second question. Why is print dangerous in a standard I O server?
+    say_answer: >
+      Because standard out carries the Jason R P C messages. Anything else written there breaks the connection.
+
+  - type: recap
+    chapter: Recap
+    heading: Lesson 3 recap
+    items:
+      - {text: "uv init + uv add mcp==2.3.0: a pinned server project", say: "U V init and U V add give you a pinned server project."}
+      - {text: "Type hints + Field = a schema the SDK enforces", say: "Type hints and Field give a schema that the S D K enforces."}
+      - {text: "Return Pydantic models for structured results", say: "Return pie-dantic models for structured results."}
+      - {text: "ToolError for expected problems; never print() on stdio", say: "Raise Tool Error for expected problems, and never print in a standard I O server."}
+    outro: >
+      In the next lesson, we connect servers to Claude, use ready-made servers, and learn why an untrusted server is dangerous.
+
+  - type: title
+    chapter: Next up
+    kicker: Coming next · Module 8 · Lesson 4
+    title: Connecting to Claude, safely
+    subtitle: Host setup, ready-made servers, and untrusted-server risks.
+    say: >
+      That's lesson three. See you in the next one.

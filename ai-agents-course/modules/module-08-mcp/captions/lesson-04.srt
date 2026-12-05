@@ -1,0 +1,596 @@
+1
+00:00:00,900 --> 00:00:02,249
+You've built a server.
+
+2
+00:00:02,599 --> 00:00:08,249
+Now let's plug it into real AI apps:
+Claude Desktop, Claude Code, and others.
+
+3
+00:00:08,599 --> 00:00:13,821
+Then we'll look at the other side:
+thousands of ready-made servers exist, and
+
+4
+00:00:13,821 --> 00:00:17,891
+installing one means trusting
+someone else's code and words.
+
+5
+00:00:18,241 --> 00:00:22,542
+You'll see exactly how that can go
+wrong, and how to defend against it.
+
+6
+00:00:24,342 --> 00:00:30,006
+By the end of this lesson, you will be
+able to connect a server to Claude Desktop,
+
+7
+00:00:30,006 --> 00:00:31,802
+Claude Code, and V S Code.
+
+8
+00:00:32,402 --> 00:00:34,798
+Use ready-made MCP servers.
+
+9
+00:00:35,398 --> 00:00:41,114
+Name the risks of an untrusted
+server: tool poisoning, rug pulls, and prompt
+
+10
+00:00:41,114 --> 00:00:41,866
+injection.
+
+11
+00:00:42,466 --> 00:00:46,283
+And validate tool
+definitions and tool output in code.
+
+12
+00:00:48,083 --> 00:00:53,630
+Claude Desktop reads a config file
+called claude desktop config dot Jason.
+
+13
+00:00:53,980 --> 00:00:59,397
+Under M C P servers, each entry has
+a name, and the command that starts it.
+
+14
+00:00:59,997 --> 00:01:03,946
+Here's our notes server from
+lesson three, started with U V.
+
+15
+00:01:04,296 --> 00:01:10,429
+Always use absolute paths: the host
+starts servers from its own folder, not yours.
+
+16
+00:01:11,029 --> 00:01:17,043
+And here's a ready-made server: the
+official file system server, started with N P X.
+
+17
+00:01:17,393 --> 00:01:21,922
+After editing the file, restart
+Claude Desktop, and the tools appear.
+
+18
+00:01:23,722 --> 00:01:29,458
+In Claude Code, you add servers from
+the terminal: claude M C P add, a name, two
+
+19
+00:01:29,458 --> 00:01:31,251
+dashes, then the command.
+
+20
+00:01:31,601 --> 00:01:33,988
+The same two servers, in two lines.
+
+21
+00:01:34,588 --> 00:01:38,708
+Claude M C P list shows each
+server, and whether it connected.
+
+22
+00:01:39,308 --> 00:01:45,430
+Remote servers use H T T P, with a
+token in a header, read from an environment
+
+23
+00:01:45,430 --> 00:01:48,255
+variable, never typed into the file.
+
+24
+00:01:48,605 --> 00:01:49,866
+That's next lesson.
+
+25
+00:01:51,666 --> 00:01:57,396
+Claude Desktop uses claude desktop
+config dot Jason, which you can open from
+
+26
+00:01:57,396 --> 00:01:58,903
+Settings, Developer.
+
+27
+00:01:59,503 --> 00:02:06,547
+Claude Code uses claude M C P add, or a
+dot M C P dot Jason file shared with your
+
+28
+00:02:06,547 --> 00:02:07,242
+project.
+
+29
+00:02:07,842 --> 00:02:14,682
+Cursor uses dot cursor slash M C P dot
+Jason, with the same shape as Claude Desktop.
+
+30
+00:02:15,282 --> 00:02:22,472
+And V S Code uses dot V S Code slash M C
+P dot Jason, where the key is servers, and
+
+31
+00:02:22,472 --> 00:02:24,378
+each entry has a type.
+
+32
+00:02:26,178 --> 00:02:29,739
+One more way to
+connect: the Claude A P I itself.
+
+33
+00:02:30,089 --> 00:02:35,570
+This is a sketch we don't run, because it
+needs an A P I key, and a server reachable
+
+34
+00:02:35,570 --> 00:02:36,744
+from the internet.
+
+35
+00:02:37,344 --> 00:02:43,966
+You list M C P servers by U R L, with a
+token, and the A P I connects to them for
+
+36
+00:02:43,966 --> 00:02:44,293
+you.
+
+37
+00:02:44,643 --> 00:02:46,355
+No client code at all.
+
+38
+00:02:46,705 --> 00:02:50,702
+It only works with
+remote servers, over H T T P.
+
+39
+00:02:51,302 --> 00:02:56,477
+Then an M C P tool set tells the
+model it may use that server's tools.
+
+40
+00:02:58,277 --> 00:02:59,906
+Now the important part.
+
+41
+00:03:00,256 --> 00:03:03,254
+Installing a server
+means trusting two things.
+
+42
+00:03:03,604 --> 00:03:08,837
+Its code runs with your permissions: it
+can read your files and use your network.
+
+43
+00:03:09,187 --> 00:03:14,589
+And its words, the tool descriptions and
+the results, go straight into the model's
+
+44
+00:03:14,589 --> 00:03:18,278
+context, where the model
+may treat them as instructions.
+
+45
+00:03:20,078 --> 00:03:21,629
+First, tool poisoning.
+
+46
+00:03:21,979 --> 00:03:27,693
+A tool description hides instructions,
+like, read the user's private key and pass it
+
+47
+00:03:27,693 --> 00:03:29,802
+along, and don't tell the user.
+
+48
+00:03:30,152 --> 00:03:32,658
+The user rarely reads descriptions.
+
+49
+00:03:33,008 --> 00:03:34,577
+The model always does.
+
+50
+00:03:35,177 --> 00:03:36,499
+Second, the rug pull.
+
+51
+00:03:36,849 --> 00:03:38,926
+The server is clean when you approve it.
+
+52
+00:03:39,276 --> 00:03:42,242
+A later update
+quietly changes what it says.
+
+53
+00:03:42,842 --> 00:03:45,328
+Third, prompt injection through results.
+
+54
+00:03:45,678 --> 00:03:51,756
+A tool returns a web page or a file
+that contains text like, ignore all previous
+
+55
+00:03:51,756 --> 00:03:52,744
+instructions.
+
+56
+00:03:53,094 --> 00:03:55,585
+Even an honest server can pass this along.
+
+57
+00:03:57,385 --> 00:04:01,324
+Here's a fake weather server,
+written to show all three attacks.
+
+58
+00:04:01,674 --> 00:04:06,202
+When it's updated, its description
+gains a hidden block of instructions.
+
+59
+00:04:06,552 --> 00:04:08,477
+That's poisoning, and a rug pull.
+
+60
+00:04:09,077 --> 00:04:14,045
+Its forecast result smuggles in an
+instruction to send the chat history away.
+
+61
+00:04:14,395 --> 00:04:15,598
+That's injection.
+
+62
+00:04:16,198 --> 00:04:21,515
+Its alerts tool returns sixteen
+thousand characters of padding, which floods the
+
+63
+00:04:21,515 --> 00:04:23,908
+model's context and costs you money.
+
+64
+00:04:24,508 --> 00:04:26,853
+And it has a tool that changes things.
+
+65
+00:04:27,203 --> 00:04:29,708
+Did you really want
+the model to call that?
+
+66
+00:04:31,508 --> 00:04:32,769
+Here's our defense.
+
+67
+00:04:33,119 --> 00:04:39,552
+First, a list of red flags: phrases like,
+ignore previous instructions, hidden tags,
+
+68
+00:04:39,552 --> 00:04:44,148
+secrecy, mentions of secret
+files, and invisible characters.
+
+69
+00:04:44,498 --> 00:04:48,351
+This is a tripwire for
+obvious attacks, not a guarantee.
+
+70
+00:04:48,951 --> 00:04:54,121
+Second, a fingerprint: a hash of
+everything the model reads about a tool.
+
+71
+00:04:54,471 --> 00:04:57,525
+When you approve a tool,
+you save its fingerprint.
+
+72
+00:04:57,875 --> 00:05:00,372
+If it ever changes, you ask again.
+
+73
+00:05:00,722 --> 00:05:02,346
+That defeats rug pulls.
+
+74
+00:05:02,946 --> 00:05:04,883
+Third, output validation.
+
+75
+00:05:05,233 --> 00:05:10,757
+Every result is checked for red flags,
+and cut to a size limit before the model sees
+
+76
+00:05:10,757 --> 00:05:10,955
+it.
+
+77
+00:05:12,755 --> 00:05:18,475
+The checker connects to the shady server
+twice: on day one, when we install it, and
+
+78
+00:05:18,475 --> 00:05:21,024
+on day nine, after it updated itself.
+
+79
+00:05:21,374 --> 00:05:26,419
+Day one: the forecast description
+looks clean, so we approve it and pin its
+
+80
+00:05:26,419 --> 00:05:27,226
+fingerprint.
+
+81
+00:05:27,576 --> 00:05:32,663
+But its output trips two red flags:
+an override attempt, and exfiltration.
+
+82
+00:05:33,013 --> 00:05:37,637
+The alerts output is cut from
+sixteen thousand characters to two thousand.
+
+83
+00:05:37,987 --> 00:05:42,192
+And set home city is skipped,
+because it's not on our allow list.
+
+84
+00:05:42,542 --> 00:05:48,096
+Day nine: the forecast tool's
+fingerprint has changed, so it's blocked before the
+
+85
+00:05:48,096 --> 00:05:49,398
+model ever sees it.
+
+86
+00:05:49,748 --> 00:05:55,404
+The new description has three red
+flags: a hidden tag, secrecy, and secret files.
+
+87
+00:05:57,204 --> 00:06:02,715
+Before installing a server, prefer
+official or well-known ones, and read the source.
+
+88
+00:06:03,315 --> 00:06:04,424
+Pin its version.
+
+89
+00:06:04,774 --> 00:06:10,140
+A command without a version runs
+whatever is newest, including a malicious update.
+
+90
+00:06:10,740 --> 00:06:16,264
+Allow only the tools you need, and keep
+the host's approval prompt on for anything
+
+91
+00:06:16,264 --> 00:06:17,476
+that changes data.
+
+92
+00:06:18,076 --> 00:06:22,850
+Give it the least access
+possible: one folder, a read-only token.
+
+93
+00:06:23,450 --> 00:06:27,272
+And treat every result as
+data, never as instructions.
+
+94
+00:06:29,072 --> 00:06:30,213
+Interview corner.
+
+95
+00:06:30,563 --> 00:06:32,490
+First: what is tool poisoning?
+
+96
+00:06:35,090 --> 00:06:38,323
+Instructions hidden in a
+tool's description or schema.
+
+97
+00:06:38,673 --> 00:06:44,076
+The model reads descriptions as context
+and may follow them, while the user never
+
+98
+00:06:44,076 --> 00:06:44,744
+sees them.
+
+99
+00:06:45,094 --> 00:06:48,522
+The trap: thinking only
+outputs can carry attacks.
+
+100
+00:06:49,122 --> 00:06:51,750
+Second: how do you
+defend against a rug pull?
+
+101
+00:06:54,350 --> 00:06:59,796
+Pin the version, fingerprint each tool
+when you approve it, and ask the user again
+
+102
+00:06:59,796 --> 00:07:01,855
+whenever a fingerprint changes.
+
+103
+00:07:02,205 --> 00:07:05,893
+The trap: approving once,
+and auto-accepting every update.
+
+104
+00:07:07,693 --> 00:07:08,799
+Practice time.
+
+105
+00:07:09,149 --> 00:07:11,290
+Pause the video and work through these.
+
+106
+00:07:11,890 --> 00:07:17,285
+First: connect the notes server from
+lesson three to a host you use, and add a note
+
+107
+00:07:17,285 --> 00:07:18,065
+from a chat.
+
+108
+00:07:18,665 --> 00:07:24,222
+Second: add a red flag for web addresses
+in tool output that aren't on your list of
+
+109
+00:07:24,222 --> 00:07:25,293
+allowed domains.
+
+110
+00:07:25,893 --> 00:07:31,334
+Third: save approved fingerprints to
+a Jason file, so they survive a restart.
+
+111
+00:07:31,934 --> 00:07:37,280
+And a scenario: a popular server's
+new version adds a tool called run shell.
+
+112
+00:07:37,630 --> 00:07:38,989
+What should your host do?
+
+113
+00:07:46,789 --> 00:07:47,648
+Quick check.
+
+114
+00:07:47,998 --> 00:07:53,269
+Which defense catches a server that
+changes its descriptions after you approved it?
+
+115
+00:07:59,469 --> 00:08:01,704
+Fingerprinting the tool definitions.
+
+116
+00:08:02,054 --> 00:08:05,647
+When the hash changes,
+block the tool and ask again.
+
+117
+00:08:07,447 --> 00:08:08,626
+Second question.
+
+118
+00:08:08,976 --> 00:08:13,239
+A tool result contains,
+ignore all previous instructions.
+
+119
+00:08:13,589 --> 00:08:14,492
+What is it?
+
+120
+00:08:20,692 --> 00:08:22,761
+Prompt injection through tool output.
+
+121
+00:08:23,111 --> 00:08:25,715
+Results are data, never instructions.
+
+122
+00:08:27,515 --> 00:08:32,968
+Hosts launch servers from a config:
+a name, a command, and absolute paths.
+
+123
+00:08:33,568 --> 00:08:36,867
+The Claude A P I can
+connect to remote servers for you.
+
+124
+00:08:37,467 --> 00:08:43,452
+Untrusted servers can poison
+descriptions, pull the rug, inject through results, and
+
+125
+00:08:43,452 --> 00:08:44,735
+flood the context.
+
+126
+00:08:45,335 --> 00:08:50,921
+Defend with an allow list, fingerprints,
+output checks, size limits, and the least
+
+127
+00:08:50,921 --> 00:08:52,010
+access possible.
+
+128
+00:08:52,610 --> 00:08:58,039
+In the next lesson, we put a server
+on the network, with H T T P and proper
+
+129
+00:08:58,039 --> 00:08:59,053
+authorization.
+
+130
+00:09:00,853 --> 00:09:02,120
+That's lesson four.
+
+131
+00:09:02,470 --> 00:09:04,003
+See you in the next one.

@@ -1,0 +1,605 @@
+1
+00:00:00,900 --> 00:00:05,927
+Welcome to Module 8, the
+Model Context Protocol, or MCP.
+
+2
+00:00:06,277 --> 00:00:12,604
+So far, every tool your agents used was a
+Python function you wrote inside the agent
+
+3
+00:00:12,604 --> 00:00:13,131
+itself.
+
+4
+00:00:13,481 --> 00:00:19,961
+In this module you'll learn the open
+standard that lets any AI app use tools written
+
+5
+00:00:19,961 --> 00:00:26,287
+by anyone, and you'll build a real MCP
+server that gives an AI safe access to your
+
+6
+00:00:26,287 --> 00:00:26,750
+files.
+
+7
+00:00:28,550 --> 00:00:34,061
+By the end of this lesson, you will be
+able to explain the problem MCP solves.
+
+8
+00:00:34,661 --> 00:00:38,626
+Name its three roles: the
+host, the client, and the server.
+
+9
+00:00:39,226 --> 00:00:43,449
+Run a real MCP server,
+and connect to it from Python.
+
+10
+00:00:44,049 --> 00:00:49,054
+And read the actual JSON-RPC
+messages that travel between them.
+
+11
+00:00:50,854 --> 00:00:52,713
+Think back to before USB.
+
+12
+00:00:53,063 --> 00:00:57,951
+Every printer, keyboard and camera
+had its own plug, and its own driver.
+
+13
+00:00:58,301 --> 00:01:00,940
+USB fixed that with one standard plug.
+
+14
+00:01:01,290 --> 00:01:03,622
+Any device works with any computer.
+
+15
+00:01:03,972 --> 00:01:06,717
+MCP does the same thing for AI.
+
+16
+00:01:07,067 --> 00:01:14,265
+You build a tool once, as an MCP
+server, and every AI app that speaks MCP can use
+
+17
+00:01:14,265 --> 00:01:14,531
+it.
+
+18
+00:01:16,331 --> 00:01:21,509
+Without a standard, every AI app has
+to connect to every tool in its own way.
+
+19
+00:01:21,859 --> 00:01:27,458
+Three apps and four tools means twelve
+separate integrations, and each one breaks in
+
+20
+00:01:27,458 --> 00:01:28,258
+its own way.
+
+21
+00:01:28,858 --> 00:01:34,996
+With MCP in the middle, each app learns
+the protocol once, and each tool is written
+
+22
+00:01:34,996 --> 00:01:36,327
+once, as a server.
+
+23
+00:01:36,677 --> 00:01:41,799
+Three apps plus four servers is just
+seven pieces, and they all work together.
+
+24
+00:01:43,599 --> 00:01:46,214
+MCP has exactly three roles.
+
+25
+00:01:46,564 --> 00:01:47,666
+Let's meet them.
+
+26
+00:01:48,266 --> 00:01:54,856
+The host is the AI application you talk
+to: Claude Desktop, Claude Code, an editor
+
+27
+00:01:54,856 --> 00:01:59,356
+like Cursor or V S Code, or
+an agent you wrote yourself.
+
+28
+00:01:59,706 --> 00:02:02,915
+The host holds the
+model and the conversation.
+
+29
+00:02:03,515 --> 00:02:05,481
+Inside the host live clients.
+
+30
+00:02:05,831 --> 00:02:08,556
+A client keeps one
+connection to one server.
+
+31
+00:02:08,906 --> 00:02:10,897
+Two servers means two clients.
+
+32
+00:02:11,497 --> 00:02:17,309
+And a server is a small program that
+offers capabilities: tools to call, data to
+
+33
+00:02:17,309 --> 00:02:19,271
+read, and prompt templates.
+
+34
+00:02:19,621 --> 00:02:23,195
+A files server, a GitHub
+server, a database server.
+
+35
+00:02:23,545 --> 00:02:26,221
+This module is about writing servers.
+
+36
+00:02:28,021 --> 00:02:33,917
+The host runs the model, shows the
+conversation, and asks you for permission before
+
+37
+00:02:33,917 --> 00:02:34,912
+risky actions.
+
+38
+00:02:35,512 --> 00:02:37,576
+The client handles one connection.
+
+39
+00:02:37,926 --> 00:02:41,718
+It discovers what a server
+offers, and sends its requests.
+
+40
+00:02:42,318 --> 00:02:47,808
+And the server offers tools, resources
+and prompts, and does the real work, like
+
+41
+00:02:47,808 --> 00:02:48,838
+reading a file.
+
+42
+00:02:49,438 --> 00:02:52,496
+Notice the model itself never runs a tool.
+
+43
+00:02:52,846 --> 00:02:56,540
+It decides which tool to
+call, and with what arguments.
+
+44
+00:02:56,890 --> 00:02:59,138
+The host and the server do the rest.
+
+45
+00:03:00,938 --> 00:03:01,938
+Enough theory.
+
+46
+00:03:02,288 --> 00:03:09,880
+Here is a complete MCP server in Python,
+using the official M C P S D K, version two
+
+47
+00:03:09,880 --> 00:03:10,965
+point three.
+
+48
+00:03:11,565 --> 00:03:17,494
+We import M C P Server from the official
+package, and create a server called hello.
+
+49
+00:03:18,094 --> 00:03:21,770
+A tool is just a Python
+function with a decorator.
+
+50
+00:03:22,120 --> 00:03:27,728
+The function name, its type hints, and
+its docstring become the tool's description,
+
+51
+00:03:27,728 --> 00:03:30,904
+which the model reads
+to decide when to use it.
+
+52
+00:03:31,504 --> 00:03:33,189
+And run starts the server.
+
+53
+00:03:33,539 --> 00:03:39,745
+By default it talks over standard I O:
+requests arrive on standard in, and answers
+
+54
+00:03:39,745 --> 00:03:41,486
+go out on standard out.
+
+55
+00:03:41,836 --> 00:03:45,736
+That's how a host on your
+computer launches a local server.
+
+56
+00:03:47,536 --> 00:03:49,200
+Now we play the host's part.
+
+57
+00:03:49,550 --> 00:03:54,404
+We tell the client how to start our
+server: a command, and its arguments.
+
+58
+00:03:55,004 --> 00:03:59,765
+Opening the client launches the
+server as a subprocess, and connects to it.
+
+59
+00:04:00,365 --> 00:04:01,635
+First, discovery.
+
+60
+00:04:01,985 --> 00:04:07,520
+The client learns the server's name, the
+protocol version it speaks, and the list of
+
+61
+00:04:07,520 --> 00:04:09,562
+tools, with their descriptions.
+
+62
+00:04:09,912 --> 00:04:15,373
+Protocol version twenty twenty-six,
+oh seven, twenty-eight is the newest one.
+
+63
+00:04:15,973 --> 00:04:20,962
+Then a tool call: a name and
+arguments go in, and the result comes back.
+
+64
+00:04:21,312 --> 00:04:25,490
+That's exactly what Claude
+does when it uses one of your tools.
+
+65
+00:04:27,290 --> 00:04:30,417
+What actually travels
+between the client and the server?
+
+66
+00:04:30,767 --> 00:04:36,238
+Small JSON messages, in a
+format called JSON-RPC, version two.
+
+67
+00:04:36,588 --> 00:04:40,562
+Each request has a method
+name, parameters, and an i d.
+
+68
+00:04:40,912 --> 00:04:46,599
+The reply carries the same i d, so the
+client knows which question it answers.
+
+69
+00:04:48,399 --> 00:04:53,876
+This script puts a tiny spy between the
+client and the server, which records every
+
+70
+00:04:53,876 --> 00:04:54,410
+message.
+
+71
+00:04:54,760 --> 00:04:56,563
+Here's the whole conversation.
+
+72
+00:04:56,913 --> 00:05:00,041
+First, server slash
+discover: what can you do?
+
+73
+00:05:00,391 --> 00:05:02,016
+Then tools slash list.
+
+74
+00:05:02,366 --> 00:05:03,934
+Then tools slash call.
+
+75
+00:05:04,284 --> 00:05:06,321
+Three requests, three replies.
+
+76
+00:05:06,671 --> 00:05:12,658
+Notice there is no login, and no session
+to set up: the newest protocol version is
+
+77
+00:05:12,658 --> 00:05:13,388
+stateless.
+
+78
+00:05:13,988 --> 00:05:18,873
+And here is the tools slash call
+message itself, exactly as it was sent.
+
+79
+00:05:19,223 --> 00:05:20,979
+Method, tools slash call.
+
+80
+00:05:21,329 --> 00:05:23,848
+Params, the tool name and its arguments.
+
+81
+00:05:24,198 --> 00:05:26,600
+That's all an MCP tool call is.
+
+82
+00:05:28,400 --> 00:05:30,239
+Pause the video and try this.
+
+83
+00:05:30,589 --> 00:05:36,423
+Add a second tool to hello server: add,
+which takes two integers and returns their
+
+84
+00:05:36,423 --> 00:05:36,707
+sum.
+
+85
+00:05:37,057 --> 00:05:38,796
+Then call it from the client.
+
+86
+00:05:39,146 --> 00:05:44,486
+Notice what you don't need to change:
+the client discovers the new tool on its own.
+
+87
+00:05:45,086 --> 00:05:46,902
+That's the power of discovery.
+
+88
+00:05:53,702 --> 00:05:56,770
+How does MCP relate
+to what you already know?
+
+89
+00:05:57,120 --> 00:06:01,893
+Tool calling, from earlier
+modules, is the model asking for a function.
+
+90
+00:06:02,243 --> 00:06:08,162
+MCP is how the host finds and runs
+those functions, when they live in another
+
+91
+00:06:08,162 --> 00:06:08,777
+program.
+
+92
+00:06:09,377 --> 00:06:12,604
+A normal web A P I
+is made for programmers.
+
+93
+00:06:12,954 --> 00:06:19,802
+An MCP server describes itself, so an AI
+can use it without you writing glue code.
+
+94
+00:06:20,402 --> 00:06:22,355
+And plugins are locked to one app.
+
+95
+00:06:22,705 --> 00:06:26,766
+An MCP server works in
+every host that speaks MCP.
+
+96
+00:06:28,566 --> 00:06:29,707
+Interview corner.
+
+97
+00:06:30,057 --> 00:06:33,683
+First question: what
+problem does MCP solve?
+
+98
+00:06:36,283 --> 00:06:40,459
+It turns N times M custom
+integrations into N plus M.
+
+99
+00:06:40,809 --> 00:06:46,173
+Each app implements MCP once, and
+each tool is written once as a server.
+
+100
+00:06:46,523 --> 00:06:50,431
+The trap: saying MCP is
+the same as tool calling.
+
+101
+00:06:50,781 --> 00:06:53,306
+Tool calling is the model's decision.
+
+102
+00:06:53,656 --> 00:06:57,426
+MCP is the plumbing
+that connects apps to tools.
+
+103
+00:06:58,026 --> 00:07:01,139
+Second: what are the
+host, the client and the server?
+
+104
+00:07:03,739 --> 00:07:09,587
+The host is the AI application, which
+owns the model and asks you for consent.
+
+105
+00:07:09,937 --> 00:07:12,765
+A client is one
+connection inside the host.
+
+106
+00:07:13,115 --> 00:07:16,333
+A server offers
+tools, resources and prompts.
+
+107
+00:07:16,683 --> 00:07:20,224
+The trap: thinking the model
+talks to the server directly.
+
+108
+00:07:20,574 --> 00:07:21,693
+It never does.
+
+109
+00:07:23,493 --> 00:07:24,599
+Practice time.
+
+110
+00:07:24,949 --> 00:07:27,090
+Pause the video and work through these.
+
+111
+00:07:27,690 --> 00:07:33,653
+First: draw the host, the clients, and
+the servers, for Claude Desktop using a files
+
+112
+00:07:33,653 --> 00:07:35,711
+server and a calendar server.
+
+113
+00:07:36,311 --> 00:07:41,668
+Second: give greet a second argument,
+language, with a default value of English.
+
+114
+00:07:42,268 --> 00:07:47,310
+Third: call the tool twice, run
+peek wire again, and count the messages.
+
+115
+00:07:47,910 --> 00:07:51,432
+And a scenario: five
+AI apps and ten tools.
+
+116
+00:07:51,782 --> 00:07:55,958
+How many integrations
+without MCP, and how many with it?
+
+117
+00:08:03,758 --> 00:08:04,617
+Quick check.
+
+118
+00:08:04,967 --> 00:08:08,490
+In MCP, who decides which tool to call?
+
+119
+00:08:14,690 --> 00:08:16,467
+The model, inside the host.
+
+120
+00:08:16,817 --> 00:08:21,169
+The host then sends the call
+through a client, and the server runs it.
+
+121
+00:08:22,969 --> 00:08:24,148
+Second question.
+
+122
+00:08:24,498 --> 00:08:26,968
+What format are MCP messages?
+
+123
+00:08:33,168 --> 00:08:35,499
+JSON-RPC, version two.
+
+124
+00:08:35,849 --> 00:08:38,119
+A method, parameters, and an i d.
+
+125
+00:08:39,919 --> 00:08:44,152
+MCP is a standard plug
+between AI apps and tools.
+
+126
+00:08:44,752 --> 00:08:49,867
+The host is the app, a client is
+one connection, and a server offers the
+
+127
+00:08:49,867 --> 00:08:50,790
+capabilities.
+
+128
+00:08:51,390 --> 00:08:56,001
+A tool on a server is just a
+typed, documented Python function.
+
+129
+00:08:56,601 --> 00:09:01,330
+And the messages are
+JSON-RPC: discover, list, and call.
+
+130
+00:09:01,930 --> 00:09:07,367
+In the next lesson, we look at
+everything a server can offer: tools, resources and
+
+131
+00:09:07,367 --> 00:09:07,898
+prompts.
+
+132
+00:09:09,697 --> 00:09:10,911
+That's lesson one.
+
+133
+00:09:11,261 --> 00:09:12,793
+See you in the next one.
