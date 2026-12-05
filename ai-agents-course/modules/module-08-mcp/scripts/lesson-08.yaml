@@ -1,5 +1,5 @@
 module_title: Model Context Protocol (MCP)
-title: "Project, Part 2: Restricted File Assistant, Tools, Demo, Tests and Connecting to Claude"
+title: "Project, Part 2: Restricted File Assistant Tools, Demo, Tests and Claude"
 scenes:
   - type: title
     chapter: Introduction

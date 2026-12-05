@@ -256,6 +256,55 @@ MODULES = {
                       "ai agent project", "ai engineering portfolio"]},
         ],
     },
+    8: {
+        "title": "Model Context Protocol (MCP)",
+        "project": "Restricted File Assistant MCP Server",
+        "project_dir": "restricted-files",
+        "project_blurb": "an MCP server that lets Claude (or any MCP host) read a few folders you choose and "
+                         "write notes into one, without ever escaping them: named folders, read-only by "
+                         "default, protected names, resolve-then-contain path checks, size limits, helpful "
+                         "refusals, an audit log, a real stdio demo, and 52 tests on both protocol eras.",
+        "prereq": "Modules 4-7 (agents, tool calling) or equivalent Python. No API key needed: every demo "
+                  "runs locally with the official MCP Python SDK (mcp 2.3.0); tokens in the demos are made up.",
+        "style": "Every concept gets a real-life analogy, code next to its real output, a comparison or "
+                 "table, an interview corner, practice questions (answers in quiz.md) and quick checks.",
+        "closing": "Every lesson ends with quick-check questions and a recap. Lesson 8 adds the module recap, "
+                   "an extension challenge and the documentation links.",
+        "terms": ["model context protocol", "mcp tutorial", "mcp server python", "mcp python sdk",
+                  "claude mcp", "mcp tools resources prompts", "mcp security", "mcp oauth",
+                  "streamable http mcp", "mcp testing", "path traversal python", "ai agents tools"],
+        "tags": "#MCP #ModelContextProtocol #AIAgents #Python #Claude",
+        "docs": "modelcontextprotocol.io · github.com/modelcontextprotocol/python-sdk · "
+                "code.claude.com/docs/en/mcp · oauth.net/2",
+        "parts": [
+            {"lessons": [1, 2, 3],
+             "title": "MCP Explained and Your First MCP Server in Python",
+             "blurb": "what MCP is (hosts, clients and servers, JSON-RPC on the wire); tools, resources and "
+                      "prompts with discovery and capability negotiation across the 2026-07-28 and "
+                      "2025-11-25 protocol eras; and building a server with typed, validated tools, "
+                      "structured results and errors the model can act on.",
+             "tags": ["model context protocol", "mcp explained", "mcp server python", "mcp python sdk",
+                      "json-rpc", "mcp tools resources prompts", "mcp capability negotiation",
+                      "pydantic tools", "claude mcp", "ai agents tools"]},
+            {"lessons": [4, 5, 6],
+             "title": "MCP with Claude, Security, OAuth and Testing",
+             "blurb": "connecting servers to Claude Desktop, Claude Code, VS Code and the Claude API; the "
+                      "risks of untrusted servers (tool poisoning, rug pulls, prompt injection) and how to "
+                      "validate definitions and output; remote MCP over streamable HTTP with OAuth tokens, "
+                      "scopes, audience checks and trust boundaries; and testing servers in memory on both "
+                      "protocol versions.",
+             "tags": ["claude desktop mcp", "claude code mcp", "mcp security", "tool poisoning",
+                      "prompt injection", "mcp oauth", "streamable http", "oauth scopes",
+                      "mcp testing pytest", "breaking changes api"]},
+            {"lessons": [7, 8],
+             "title": "Project: Restricted File Assistant MCP Server",
+             "blurb": "the project: {project_blurb} Ends with connecting it to Claude, the module recap and an "
+                      "extension challenge.",
+             "tags": ["mcp project", "mcp file server", "path traversal", "symlink security python",
+                      "least privilege", "audit log", "pytest", "claude code mcp add",
+                      "ai agent project", "ai engineering portfolio"]},
+        ],
+    },
 }
 
 

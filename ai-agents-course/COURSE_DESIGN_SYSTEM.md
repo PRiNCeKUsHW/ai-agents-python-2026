@@ -13,6 +13,7 @@
 | 0 | Terminal Night | GitHub-dark page, terminal green prompt, Git orange highlights | the module teaches the terminal, venv and Git |
 | 1 (Hinglish remake) | Python Notebook | cool blue-white notebook page, Python blue primary, Python yellow highlights, dark navy code cells | the module is pure Python |
 | 7 | Blueprint | deep blueprint-navy page, cyan primary, amber highlights, coral for failures | the module is about engineering reliable systems: drawn like an engineer's blueprint |
+| 8 | Switchboard | deep plum night, lime signal-light primary, orange highlights, orchid and sky accents, coral for refusals | MCP connects many AI apps to many tools, like a telephone switchboard patching callers to lines |
 | next | (new, not yet chosen) | must differ from everything above | chosen from the module's syllabus |
 
 Chosen for an international developer audience watching long technical lessons: a calm, dark,
