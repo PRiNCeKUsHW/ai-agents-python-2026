@@ -181,10 +181,57 @@ const SYNTAX_BLUEPRINT: Record<string, string> = {
   "": "#E6EEF8",
 };
 
+// Module 8 "Switchboard": MCP plugs many tools into many apps through one standard, like an old
+// telephone switchboard patching lines together. Deep aubergine page, lime "connected" primary,
+// warm orange highlights, orchid for the model. Differs from every earlier theme (Paper, Agent
+// Console, Terminal Night, Python Notebook, Blueprint). Chosen 2026-12-05.
+const SWITCHBOARD: typeof PAPER = {
+  ink: "#1D1428",
+  ink2: "#170F21",
+  surface: "#2A1D38",
+  surface2: "#33244A",
+  line: "#4E3B66",
+  text: "#F5EFFB",
+  muted: "#C4B5D8",
+  faint: "#8F7EA8",
+  teal: "#B6F25E", // lime: primary, connected, success
+  amber: "#FFA94D", // orange: highlights, numbers, warnings
+  blue: "#7FC8FF", // information, data flow, the protocol wire
+  violet: "#E59BFF", // orchid: the model / LLM
+  coral: "#FF6F7D", // errors, refused requests
+  code: "#140D1D",
+  codeHead: "#22172F",
+  codeText: "#EFE7F7",
+  shadow: "rgba(0,0,0,0.4)",
+  codePrompt: "#B6F25E",
+  codeOk: "#B6F25E",
+  codeErr: "#FF8592",
+  codeWarn: "#FFA94D",
+  codeMuted: "#C4B5D8",
+  codeFaint: "#8574A0",
+  codeCmd: "#FFFFFF",
+};
+
+const SYNTAX_SWITCHBOARD: Record<string, string> = {
+  kw: "#E59BFF",
+  con: "#FFA94D",
+  str: "#C8F08A",
+  num: "#FFA94D",
+  com: "#8F7EA8",
+  fn: "#7FC8FF",
+  cls: "#FFD27F",
+  bi: "#9FD6FF",
+  dec: "#FF8FB8",
+  op: "#EFE7F7",
+  pun: "#BFB0D2",
+  "": "#EFE7F7",
+};
+
 export const THEMES: Record<number, { name: string; colors: typeof PAPER; syntax: Record<string, string> }> = {
   0: { name: "Terminal Night", colors: TERMINAL_NIGHT, syntax: SYNTAX_NIGHT },
   1: { name: "Python Notebook", colors: PYTHON_NOTEBOOK, syntax: SYNTAX_PYNB },
   7: { name: "Blueprint", colors: BLUEPRINT, syntax: SYNTAX_BLUEPRINT },
+  8: { name: "Switchboard", colors: SWITCHBOARD, syntax: SYNTAX_SWITCHBOARD },
 };
 const DEFAULT_THEME = { name: "Paper", colors: PAPER, syntax: SYNTAX_PAPER };
 
