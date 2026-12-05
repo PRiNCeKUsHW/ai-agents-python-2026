@@ -190,3 +190,35 @@ in brackets. New terms are added with each module.
 | **timeout** [7] | The longest you wait for a call before treating it as failed. |
 | **tracing** [7] | Recording each step of a request (retries, fallbacks, cache hits, cost) with a request id so you can see what happened. |
 | **TTL (time to live)** [7] | How long a cached entry stays valid before it's thrown away. |
+
+## MCP (Model Context Protocol)
+
+| Term | Meaning |
+|---|---|
+| **MCP (Model Context Protocol)** [8] | An open standard that lets any AI app use tools and data from any server that speaks it: N + M pieces instead of N × M integrations. |
+| **host** [8] | The AI application you talk to (Claude Desktop, Claude Code, an IDE, your agent). It holds the model and asks you before risky calls. |
+| **MCP client** [8] | One connection inside the host to one server: it discovers what the server offers and sends requests. |
+| **MCP server** [8] | A program that offers tools, resources and prompts to MCP clients and does the actual work. |
+| **JSON-RPC 2.0** [8] | The message format MCP uses: JSON objects with a `method`, `params` and an `id`; each reply carries the same `id`. |
+| **stdio transport** [8] | Running a server as a local subprocess that reads requests on stdin and answers on stdout (so never `print()` in it). |
+| **streamable HTTP** [8] | The network transport: one endpoint (e.g. `/mcp`) that receives JSON-RPC messages as HTTP POSTs. |
+| **resource** [8] | Read-only data at a URI (e.g. `notes://2`) that the app or user attaches as context. |
+| **resource template** [8] | A resource URI with placeholders, e.g. `files://{folder}/{+path}`, filled in by whoever reads it. |
+| **MCP prompt** [8] | A reusable message template a server offers; users usually pick it as a slash command. |
+| **discovery** [8] | A client asking a server what it offers (`tools/list`, `resources/list`, `prompts/list`, `server/discover`) at run time. |
+| **capability negotiation** [8] | Client and server exchanging their protocol version and supported features, then using only what both support. |
+| **protocol era** [8] | The 2026-07-28 version (stateless, `server/discover`) vs 2025-11-25 and earlier (the `initialize` handshake and a session). |
+| **ToolError** [8] | An exception whose message reaches the model as a tool error it can act on; other exceptions show only "Error executing tool". |
+| **tool poisoning** [8] | Hidden instructions inside a tool's description or schema, which the model reads but the user usually doesn't. |
+| **rug pull** [8] | A server that was clean when approved and changes its tool definitions in a later update. |
+| **tool fingerprint** [8] | A hash of a tool's name, description and schema, saved at approval so any later change can be detected. |
+| **OAuth** [8] | A standard for getting permission without sharing passwords: an authorization server issues tokens that a resource server checks. |
+| **access token / bearer token** [8] | A short-lived proof of permission sent as `Authorization: Bearer ...` with each request. |
+| **scope** [8] | What a token may do, e.g. `notes:read` or `notes:write`. |
+| **audience (resource)** [8] | Which server a token was issued for; a server must refuse tokens meant for someone else. |
+| **token passthrough** [8] | Forwarding the token a client sent you to another API; forbidden in MCP, because that token's audience is your server. |
+| **trust boundary** [8] | A line where data passes to a party you don't fully trust; each crossing needs its own check. |
+| **path traversal** [8] | Escaping an allowed folder with `..`, absolute paths or symlinks. |
+| **resolve-then-contain** [8] | Resolving a path (following symlinks) and then checking it is still inside the allowed folder with `is_relative_to`. |
+| **default deny** [8] | Anything not explicitly allowed is refused. |
+| **contract test** [8] | A test that pins a server's public promise (tool names, required arguments) so breaking changes fail before users notice. |
