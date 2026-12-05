@@ -1,6 +1,6 @@
 # Course question bank
 
-Every question asked in the videos: quick checks, module quizzes, pause-and-try, practice and interview questions, with collapsible answers. **322 questions so far.**
+Every question asked in the videos: quick checks, module quizzes, pause-and-try, practice and interview questions, with collapsible answers. **380 questions so far.**
 
 | Module | Topic | Questions |
 |---|---|---|
@@ -12,5 +12,6 @@ Every question asked in the videos: quick checks, module quizzes, pause-and-try,
 | 5 | [Tool Calling and Function Execution](modules/module-05-tool-calling/QUESTIONS.md) | 39 |
 | 6 | [Agent Memory and Conversation State](modules/module-06-agent-memory/QUESTIONS.md) | 35 |
 | 7 | [Reliable and Efficient Agents](modules/module-07-reliable-agents/QUESTIONS.md) | 77 |
+| 8 | [Model Context Protocol (MCP)](modules/module-08-mcp/QUESTIONS.md) | 58 |
 
 Regenerate after editing a lesson script: `python tools/quiz_book.py`.
