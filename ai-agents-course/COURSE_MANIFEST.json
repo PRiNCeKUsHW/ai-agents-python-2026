@@ -18,7 +18,7 @@
     "theme_rule": "Every module gets its own theme and style that fits its syllabus and differs from all earlier modules. Register: COURSE_DESIGN_SYSTEM.md; values: studio/src/theme.ts THEMES."
   },
   "design_system": "COURSE_DESIGN_SYSTEM.md",
-  "next_module": 8,
+  "next_module": 9,
   "modules": [
     {
       "number": 0,
@@ -382,7 +382,7 @@
       "title": "Model Context Protocol (MCP)",
       "part": "III — Knowledge and Tool Connectivity",
       "project": "Restricted File Assistant MCP Server",
-      "status": "NOT_STARTED",
+      "status": "COMPLETED",
       "lessons": [
         "What MCP Is: Hosts, Clients and Servers, and Why It Exists",
         "Tools, Resources and Prompts: The Three Things a Server Offers",
@@ -406,9 +406,30 @@
           "server authentication and trust boundaries"
         ]
       },
-      "paths": {},
-      "validation": null,
-      "render": null,
+      "paths": {
+        "module": "modules/module-08-mcp",
+        "project": "modules/module-08-mcp/project/restricted-files"
+      },
+      "validation": {
+        "report": "modules/module-08-mcp/validation-report.md",
+        "checks_passed": 78,
+        "checks_total": 78
+      },
+      "render": {
+        "lessons": 8,
+        "full_module": "renders/module-08-full.mp4",
+        "duration": "1:05:25",
+        "format": "1920x1080 60fps H.264 + AAC",
+        "language": "English",
+        "voice": "am_michael",
+        "theme": "Switchboard",
+        "parts": [
+          "Part 1: lessons 1-3 (25:15)",
+          "Part 2: lessons 4-6 (25:10)",
+          "Part 3: lessons 7-8 (15:01)"
+        ],
+        "sound_effects": "synthesized (recorded set not available in this session)"
+      },
       "blockers": []
     },
     {
@@ -739,5 +760,5 @@
     }
   ],
   "capstone_deliverables": "a public GitHub repository, a professional README, an architecture diagram, setup instructions, automated tests, a short demo video, a deployed demo where feasible, and known limitations",
-  "updated": "2026-11-26T23:09:36Z"
+  "updated": "2026-12-05T06:47:59Z"
 }

@@ -1,0 +1,976 @@
+1
+00:00:00,900 --> 00:00:04,841
+Welcome to the module
+project: the Restricted File Assistant.
+
+2
+00:00:05,191 --> 00:00:11,255
+It's an MCP server that lets Claude, or
+any host, read a few folders you choose, and
+
+3
+00:00:11,255 --> 00:00:16,021
+write notes into one of them,
+without ever escaping those folders.
+
+4
+00:00:16,370 --> 00:00:21,609
+In this first part, we build the most
+important piece: the rules, and the path check
+
+5
+00:00:21,609 --> 00:00:22,794
+that enforces them.
+
+6
+00:00:24,594 --> 00:00:30,209
+By the end of this lesson, you will be
+able to design a policy: named folders,
+
+7
+00:00:30,209 --> 00:00:33,304
+read-only or
+writable, and protected names.
+
+8
+00:00:33,904 --> 00:00:37,030
+Explain path
+traversal, and symlink escapes.
+
+9
+00:00:37,630 --> 00:00:43,210
+Write a path check that resolves the
+real path first, then checks it stays inside.
+
+10
+00:00:43,810 --> 00:00:45,531
+And prove it with attack tests.
+
+11
+00:00:47,331 --> 00:00:48,461
+Here's the plan.
+
+12
+00:00:49,061 --> 00:00:52,228
+A host launches our
+server over standard I O.
+
+13
+00:00:52,578 --> 00:00:58,631
+The server offers five tools: list
+folders, list files, read file, search files, and
+
+14
+00:00:58,631 --> 00:00:59,424
+write note.
+
+15
+00:00:59,774 --> 00:01:01,187
+Every call is logged.
+
+16
+00:01:01,787 --> 00:01:07,318
+Every single call goes through one
+gate: the policy, and a function called safe
+
+17
+00:01:07,318 --> 00:01:07,668
+path.
+
+18
+00:01:08,018 --> 00:01:12,089
+You name the folders: docs
+is read-only, notes is writable.
+
+19
+00:01:12,689 --> 00:01:18,722
+Everything else, your S S H keys, dot env
+files, every other folder, is unreachable.
+
+20
+00:01:19,072 --> 00:01:23,550
+That's default deny: if it isn't
+explicitly allowed, it's refused.
+
+21
+00:01:25,350 --> 00:01:26,962
+First, protected names.
+
+22
+00:01:27,312 --> 00:01:33,210
+Even inside an allowed folder, these
+are never served: dot env files, keys and
+
+23
+00:01:33,210 --> 00:01:38,806
+certificates, the git folder, S S H,
+and anything with secret in its name.
+
+24
+00:01:39,406 --> 00:01:45,241
+A folder has a short name, which is all
+the model ever sees, an absolute path, and
+
+25
+00:01:45,241 --> 00:01:46,806
+whether it's writable.
+
+26
+00:01:47,156 --> 00:01:48,974
+Read-only is the default.
+
+27
+00:01:49,574 --> 00:01:55,673
+The policy holds the folders and every
+limit in one place: twenty thousand bytes per
+
+28
+00:01:55,673 --> 00:01:59,303
+read, ten thousand per
+note, fifty search results.
+
+29
+00:01:59,653 --> 00:02:05,728
+Names are compared in lower case,
+because on Windows and mac O S, dot E N V in
+
+30
+00:02:05,728 --> 00:02:07,753
+capitals is the same file.
+
+31
+00:02:08,353 --> 00:02:10,994
+You add a folder as name equals path.
+
+32
+00:02:11,344 --> 00:02:16,898
+We resolve it once, up front, and
+refuse folders that don't exist, with a clear
+
+33
+00:02:16,898 --> 00:02:17,461
+message.
+
+34
+00:02:19,261 --> 00:02:21,515
+Think of a building pass for floor three.
+
+35
+00:02:21,865 --> 00:02:24,642
+A visitor can try to
+leave it in three ways.
+
+36
+00:02:24,992 --> 00:02:27,260
+Go up one floor: that's dot dot.
+
+37
+00:02:27,610 --> 00:02:30,649
+Start from the roof:
+that's an absolute path.
+
+38
+00:02:30,999 --> 00:02:36,884
+Or use a door on floor three that
+secretly opens onto floor seven: that's a symlink.
+
+39
+00:02:37,234 --> 00:02:39,452
+A good guard doesn't read the words.
+
+40
+00:02:39,802 --> 00:02:41,925
+A good guard checks where you end up.
+
+41
+00:02:43,725 --> 00:02:47,397
+A Refused exception carries
+a message meant for the model.
+
+42
+00:02:47,747 --> 00:02:53,558
+First we look up the folder by name,
+refuse unknown ones, and refuse writes to
+
+43
+00:02:53,558 --> 00:02:54,675
+read-only ones.
+
+44
+00:02:55,275 --> 00:02:56,782
+Then cheap text checks.
+
+45
+00:02:57,132 --> 00:02:58,887
+A null byte is refused.
+
+46
+00:02:59,237 --> 00:03:03,960
+Backslashes become forward slashes,
+so Windows tricks don't sneak through.
+
+47
+00:03:04,310 --> 00:03:07,237
+Absolute paths and
+drive letters are refused.
+
+48
+00:03:07,837 --> 00:03:12,433
+No dot dot anywhere, and no
+protected name in any part of the path.
+
+49
+00:03:12,783 --> 00:03:15,909
+These give clear
+messages for the obvious attacks.
+
+50
+00:03:16,509 --> 00:03:18,011
+And now the real check.
+
+51
+00:03:18,361 --> 00:03:22,375
+Resolve follows every
+symlink to the true location on disk.
+
+52
+00:03:22,725 --> 00:03:26,959
+Then is relative to checks the
+result is still inside the folder.
+
+53
+00:03:27,309 --> 00:03:31,246
+This catches everything the text
+checks missed, including symlinks.
+
+54
+00:03:31,846 --> 00:03:36,632
+One more: a harmless-looking link
+that points to a secret inside the folder.
+
+55
+00:03:36,982 --> 00:03:40,944
+So we check the protected
+names again, on the resolved path.
+
+56
+00:03:42,744 --> 00:03:43,785
+Let's attack.
+
+57
+00:03:44,135 --> 00:03:49,677
+This script compares a naive check,
+which joins the path and tests whether the text
+
+58
+00:03:49,677 --> 00:03:52,749
+starts with the
+folder, against our safe path.
+
+59
+00:03:53,099 --> 00:03:55,582
+The normal file is allowed by both.
+
+60
+00:03:55,932 --> 00:04:01,995
+Dot dot slash docs private: the naive
+check leaks it, because the text docs private
+
+61
+00:04:01,995 --> 00:04:03,237
+starts with docs.
+
+62
+00:04:03,587 --> 00:04:06,503
+Same for the symlink,
+and the dot env secret.
+
+63
+00:04:06,853 --> 00:04:10,122
+The absolute path
+happens to be blocked by both.
+
+64
+00:04:10,472 --> 00:04:13,345
+And dot slash dot dot slash leaks again.
+
+65
+00:04:13,695 --> 00:04:17,804
+Safe path refuses every
+attack, each with a clear reason.
+
+66
+00:04:19,604 --> 00:04:20,901
+Remember this one.
+
+67
+00:04:21,251 --> 00:04:26,292
+The text slash data slash docs
+private starts with slash data slash docs.
+
+68
+00:04:26,642 --> 00:04:30,186
+So a starts-with check
+thinks a different folder is inside.
+
+69
+00:04:30,536 --> 00:04:32,829
+And text checks never follow symlinks.
+
+70
+00:04:33,179 --> 00:04:36,260
+Always resolve, then use is relative to.
+
+71
+00:04:38,060 --> 00:04:43,928
+Every attack becomes a test case: dot
+dot, nested dot dot, backslashes, absolute
+
+72
+00:04:43,928 --> 00:04:49,796
+paths, a Windows drive, secrets, the
+git folder, a symlink out, and a null byte.
+
+73
+00:04:50,396 --> 00:04:56,249
+And two symlink tests: a link that
+stays inside the folder is allowed, but a link
+
+74
+00:04:56,249 --> 00:04:59,862
+pointing at a secret
+inside the folder is refused.
+
+75
+00:05:01,662 --> 00:05:05,278
+Fifteen path tests pass,
+in a fraction of a second.
+
+76
+00:05:05,628 --> 00:05:09,252
+If anyone ever weakens
+safe path, these fail first.
+
+77
+00:05:11,052 --> 00:05:12,891
+Pause the video and try this.
+
+78
+00:05:13,241 --> 00:05:19,465
+Protect database files: add star dot
+sequel-lite to the protected names, and write a
+
+79
+00:05:19,465 --> 00:05:19,836
+test.
+
+80
+00:05:20,186 --> 00:05:22,601
+Then try the same name in capitals.
+
+81
+00:05:23,201 --> 00:05:24,613
+Case tricks shouldn't work.
+
+82
+00:05:31,413 --> 00:05:32,554
+Interview corner.
+
+83
+00:05:32,904 --> 00:05:35,458
+First: how do you prevent path traversal?
+
+84
+00:05:38,058 --> 00:05:43,770
+Resolve the requested path, following
+symlinks, then require that the result is
+
+85
+00:05:43,770 --> 00:05:45,506
+inside the allowed root.
+
+86
+00:05:45,856 --> 00:05:51,045
+Add early refusals for dot dot,
+absolute paths, and protected names.
+
+87
+00:05:51,395 --> 00:05:55,508
+The trap: a string starts-with
+check, or only stripping dot dot.
+
+88
+00:05:56,108 --> 00:06:00,680
+Second: why is least privilege
+important for an MCP file server?
+
+89
+00:06:03,280 --> 00:06:09,326
+Because the model can be manipulated,
+the server must limit the damage: only named
+
+90
+00:06:09,326 --> 00:06:14,045
+folders, read-only by default,
+protected names, and size limits.
+
+91
+00:06:14,395 --> 00:06:18,721
+The trap: trusting the model or
+the prompt to stay away from secrets.
+
+92
+00:06:20,521 --> 00:06:21,627
+Practice time.
+
+93
+00:06:21,977 --> 00:06:24,118
+Pause the video and work through these.
+
+94
+00:06:24,718 --> 00:06:28,714
+First: refuse paths more than
+eight folders deep, with a test.
+
+95
+00:06:29,314 --> 00:06:31,838
+Second: make the read limit configurable.
+
+96
+00:06:32,438 --> 00:06:37,563
+Third: find two more file names
+worth protecting in a real project folder.
+
+97
+00:06:38,163 --> 00:06:43,258
+And a hard one: a file is swapped for a
+symlink, between your check and your read.
+
+98
+00:06:43,608 --> 00:06:45,039
+What could you do about it?
+
+99
+00:06:52,839 --> 00:06:53,698
+Quick check.
+
+100
+00:06:54,048 --> 00:06:57,367
+Which check catches a
+symlink pointing outside the folder?
+
+101
+00:07:03,567 --> 00:07:05,568
+Resolve, then is relative to.
+
+102
+00:07:05,918 --> 00:07:09,532
+Only resolving follows the
+link to where it really points.
+
+103
+00:07:11,332 --> 00:07:12,511
+Second question.
+
+104
+00:07:12,861 --> 00:07:14,627
+What does default deny mean?
+
+105
+00:07:20,827 --> 00:07:23,721
+Anything not
+explicitly allowed is refused.
+
+106
+00:07:25,521 --> 00:07:31,288
+The policy names the folders, is
+read-only by default, protects secrets, and sets
+
+107
+00:07:31,288 --> 00:07:31,786
+limits.
+
+108
+00:07:32,386 --> 00:07:36,295
+Paths escape with dot dot,
+absolute paths, and symlinks.
+
+109
+00:07:36,895 --> 00:07:41,922
+Safe path does quick text checks for
+clear messages, then resolves and checks
+
+110
+00:07:41,922 --> 00:07:42,705
+containment.
+
+111
+00:07:43,305 --> 00:07:45,360
+And every attack becomes a test.
+
+112
+00:07:45,960 --> 00:07:51,800
+In part two, we build the server's tools
+on top of safe path, run a real demo, and
+
+113
+00:07:51,800 --> 00:07:53,295
+connect it to Claude.
+
+114
+00:07:55,095 --> 00:07:56,406
+That's lesson seven.
+
+115
+00:07:56,756 --> 00:07:58,190
+See you in part two.
+
+116
+00:08:00,004 --> 00:08:03,893
+In part one, we built the
+gate: the policy and safe path.
+
+117
+00:08:04,243 --> 00:08:10,041
+Now we build the server on top of it:
+five tools, an audit log, a resource and a
+
+118
+00:08:10,041 --> 00:08:10,548
+prompt.
+
+119
+00:08:10,898 --> 00:08:16,747
+Then we run a real demo, run the full
+test suite, connect the server to Claude, and
+
+120
+00:08:16,747 --> 00:08:18,086
+wrap up the module.
+
+121
+00:08:19,886 --> 00:08:24,837
+By the end of this lesson, you will be
+able to build tools that never touch the disk
+
+122
+00:08:24,837 --> 00:08:26,723
+without going through safe path.
+
+123
+00:08:27,323 --> 00:08:31,741
+Turn refusals into helpful
+tool errors, and log every call.
+
+124
+00:08:32,341 --> 00:08:35,325
+Run the server the way
+a host does, and test it.
+
+125
+00:08:35,925 --> 00:08:38,777
+And connect it to
+Claude Desktop and Claude Code.
+
+126
+00:08:40,577 --> 00:08:44,588
+Two shared argument types,
+with descriptions and examples.
+
+127
+00:08:44,938 --> 00:08:50,438
+Every tool that takes a folder or a
+path uses them, so the model sees the same
+
+128
+00:08:50,438 --> 00:08:51,848
+guidance everywhere.
+
+129
+00:08:52,448 --> 00:08:56,820
+Build server takes a policy, so
+tests can give it a temporary one.
+
+130
+00:08:57,170 --> 00:09:03,195
+Two small helpers write the audit log:
+allow, and refuse, which also turns the
+
+131
+00:09:03,195 --> 00:09:06,902
+refusal into a Tool
+Error starting with refused.
+
+132
+00:09:07,502 --> 00:09:10,527
+Reading a file: safe path first, always.
+
+133
+00:09:10,877 --> 00:09:12,567
+Then, is it really a file?
+
+134
+00:09:12,917 --> 00:09:18,889
+We read at most the size limit, never the
+whole file, and refuse anything that isn't
+
+135
+00:09:18,889 --> 00:09:20,098
+U T F eight text.
+
+136
+00:09:20,698 --> 00:09:23,629
+Any refusal is logged
+and sent to the model.
+
+137
+00:09:23,979 --> 00:09:27,539
+On success, we return the
+path relative to the folder.
+
+138
+00:09:27,889 --> 00:09:30,843
+The model never learns
+your real folder layout.
+
+139
+00:09:32,643 --> 00:09:37,892
+List folders is the model's starting
+point: just names, and whether each is
+
+140
+00:09:37,892 --> 00:09:38,522
+writable.
+
+141
+00:09:39,122 --> 00:09:44,946
+List files hides protected names and
+symlinks, so the model never even learns they
+
+142
+00:09:44,946 --> 00:09:47,645
+exist, and caps the number of entries.
+
+143
+00:09:48,245 --> 00:09:54,088
+Search files walks the folder without
+following symlinked folders, skips protected
+
+144
+00:09:54,088 --> 00:09:58,933
+names and big files, trims each
+line, and stops at the result limit.
+
+145
+00:09:59,533 --> 00:10:04,701
+And write note is the only tool that
+changes anything, so it's the strictest.
+
+146
+00:10:05,051 --> 00:10:07,116
+A file name only, no path.
+
+147
+00:10:07,466 --> 00:10:09,183
+Only markdown or text.
+
+148
+00:10:09,533 --> 00:10:10,654
+A size limit.
+
+149
+00:10:11,004 --> 00:10:12,743
+Only a writable folder.
+
+150
+00:10:13,093 --> 00:10:15,518
+And it never overwrites, unless asked to.
+
+151
+00:10:17,318 --> 00:10:18,951
+The demo plays the host.
+
+152
+00:10:19,301 --> 00:10:25,397
+It builds a throwaway sandbox, with a
+fake dot env file and a symlink pointing
+
+153
+00:10:25,397 --> 00:10:31,883
+outside, launches our server as a real
+subprocess over standard I O, and makes real
+
+154
+00:10:31,883 --> 00:10:32,352
+calls.
+
+155
+00:10:32,702 --> 00:10:36,460
+It connects with the newest
+protocol, and sees five tools.
+
+156
+00:10:36,810 --> 00:10:40,525
+Two folders: docs,
+read-only, and notes, writable.
+
+157
+00:10:40,875 --> 00:10:44,205
+The listing hides the
+dot env file and the symlink.
+
+158
+00:10:44,555 --> 00:10:48,440
+Search finds two hits,
+and the F A Q reads normally.
+
+159
+00:10:48,790 --> 00:10:54,691
+Then six attacks: dot dot, an absolute
+path, the secret, the symlink, an unknown
+
+160
+00:10:54,691 --> 00:10:57,937
+folder, and a write
+to the read-only folder.
+
+161
+00:10:58,287 --> 00:11:02,536
+All refused, each with a
+reason the model can understand.
+
+162
+00:11:02,886 --> 00:11:08,648
+Finally a note is saved, and saving it
+again is refused, because it already exists.
+
+163
+00:11:09,248 --> 00:11:14,889
+And here's the audit log the server
+wrote: one line for every call, allowed or
+
+164
+00:11:14,889 --> 00:11:17,637
+refused, with the folder and the path.
+
+165
+00:11:17,987 --> 00:11:21,198
+If something ever goes
+wrong, this is where you look.
+
+166
+00:11:22,998 --> 00:11:25,348
+Fifty two tests pass in a few seconds.
+
+167
+00:11:25,698 --> 00:11:32,363
+Path attacks, every tool, every refusal,
+size limits, the audit log, both protocol
+
+168
+00:11:32,363 --> 00:11:35,939
+eras, and a real
+subprocess run of the demo.
+
+169
+00:11:36,539 --> 00:11:41,213
+And my-pie, in strict mode,
+finds no type errors in ten files.
+
+170
+00:11:43,013 --> 00:11:45,826
+To connect it to Claude Code, one command.
+
+171
+00:11:46,176 --> 00:11:52,326
+The serve sub-command is what a host
+launches: a read-only docs folder, a writable
+
+172
+00:11:52,326 --> 00:11:55,026
+notes folder, and an audit log file.
+
+173
+00:11:55,376 --> 00:11:57,360
+Use your own absolute paths.
+
+174
+00:11:57,960 --> 00:12:03,906
+For Claude Desktop, put the same command
+and arguments in its config file, like in
+
+175
+00:12:03,906 --> 00:12:05,936
+lesson four, and restart it.
+
+176
+00:12:06,286 --> 00:12:12,004
+Then ask, summarize the guide in my
+course folder, and watch the tools get called,
+
+177
+00:12:12,004 --> 00:12:14,374
+each one asking for your approval.
+
+178
+00:12:16,174 --> 00:12:17,722
+One last safety note.
+
+179
+00:12:18,072 --> 00:12:20,435
+Our server limits where writes can go.
+
+180
+00:12:20,785 --> 00:12:24,540
+The host's approval prompt
+decides whether they happen at all.
+
+181
+00:12:24,890 --> 00:12:30,078
+Keep both layers on, and point docs
+at the smallest folder that does the job.
+
+182
+00:12:31,878 --> 00:12:33,731
+Here's your extension challenge.
+
+183
+00:12:34,081 --> 00:12:36,584
+Combine this project with lesson five.
+
+184
+00:12:36,934 --> 00:12:42,967
+Serve the file assistant over streamable
+H T T P, with tokens: a read scope for the
+
+185
+00:12:42,967 --> 00:12:47,838
+reading tools, a write scope for
+write note, and an audience check.
+
+186
+00:12:48,188 --> 00:12:53,539
+Then write tests for no token, a
+missing scope, and a token meant for another
+
+187
+00:12:53,539 --> 00:12:54,025
+server.
+
+188
+00:12:54,625 --> 00:12:59,879
+Bonus: add an undo last note tool,
+and a contract test for every tool.
+
+189
+00:13:05,679 --> 00:13:06,820
+Interview corner.
+
+190
+00:13:07,170 --> 00:13:12,568
+How would you design an MCP
+server that gives an AI access to files?
+
+191
+00:13:15,168 --> 00:13:19,857
+Default deny, with named
+folders, read-only unless marked writable.
+
+192
+00:13:20,207 --> 00:13:22,621
+Resolve then contain for every path.
+
+193
+00:13:22,971 --> 00:13:28,960
+Protected names, size limits, narrow
+write rules, helpful refusals, an audit log,
+
+194
+00:13:28,960 --> 00:13:32,879
+tests for every attack,
+and host approval for writes.
+
+195
+00:13:33,229 --> 00:13:37,536
+The trap: exposing the whole
+home folder, and trusting the prompt.
+
+196
+00:13:38,136 --> 00:13:41,158
+Second: why return
+refusals as tool errors?
+
+197
+00:13:43,758 --> 00:13:47,705
+Because the message reaches the
+model, so it can correct itself.
+
+198
+00:13:48,055 --> 00:13:52,006
+A generic exception only
+says, error executing tool.
+
+199
+00:13:52,356 --> 00:13:57,428
+The trap: leaking real paths or
+file contents inside error messages.
+
+200
+00:13:59,228 --> 00:14:00,535
+Module recap.
+
+201
+00:14:00,885 --> 00:14:07,143
+In MCP, hosts run clients, and
+clients talk Jason R P C to servers.
+
+202
+00:14:07,743 --> 00:14:13,875
+Servers offer tools, resources and
+prompts, and clients discover them at run time.
+
+203
+00:14:14,475 --> 00:14:20,181
+Write typed tools, with helpful errors,
+and never print in a standard I O server.
+
+204
+00:14:20,781 --> 00:14:26,411
+Treat third-party servers as
+untrusted: allow lists, fingerprints, and output
+
+205
+00:14:26,411 --> 00:14:26,923
+checks.
+
+206
+00:14:27,523 --> 00:14:33,811
+Remote servers need H T T P S, tokens,
+scopes, an audience check, and no token
+
+207
+00:14:33,811 --> 00:14:34,778
+passthrough.
+
+208
+00:14:35,378 --> 00:14:40,345
+Test in memory, on both
+protocol eras, and keep changes additive.
+
+209
+00:14:40,945 --> 00:14:45,350
+Congratulations: you've
+built a real, safe MCP server.
+
+210
+00:14:45,700 --> 00:14:49,780
+In the next module, we move on
+to embeddings and vector search.
+
+211
+00:14:56,380 --> 00:14:58,303
+That's the end of Module 8.
+
+212
+00:14:58,653 --> 00:15:00,323
+See you in Module 9.

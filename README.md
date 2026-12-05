@@ -23,7 +23,7 @@ a quiz and an extension challenge.
 | 5 | [Tool Calling and Function Execution](ai-agents-course/modules/module-05-tool-calling) | [Personal Productivity Agent](ai-agents-course/modules/module-05-tool-calling/project/productivity-agent) | 7 | Published |
 | 6 | [Agent Memory and Conversation State](ai-agents-course/modules/module-06-agent-memory) | [Persistent AI Study Companion](ai-agents-course/modules/module-06-agent-memory/project/study-companion) | 7 | Ready (video rendered) |
 | 7 | [Reliable and Efficient Agents](ai-agents-course/modules/module-07-reliable-agents) | [Resilient API Agent](ai-agents-course/modules/module-07-reliable-agents/project/resilient-agent) | 10 | Ready (video rendered) |
-| 8 | Model Context Protocol (MCP) | Restricted File Assistant MCP Server | 8 | Coming soon |
+| 8 | [Model Context Protocol (MCP)](ai-agents-course/modules/module-08-mcp) | [Restricted File Assistant MCP Server](ai-agents-course/modules/module-08-mcp/project/restricted-files) | 8 | Ready (video rendered) |
 | 9 | Embeddings and Vector Search | Semantic Search Engine | 7 | Coming soon |
 | 10 | Retrieval-Augmented Generation (RAG) | Chat With Your PDFs + Ask Your Database | 11 | Coming soon |
 | 11 | LangGraph Fundamentals | AI Content Workflow | 7 | Coming soon |

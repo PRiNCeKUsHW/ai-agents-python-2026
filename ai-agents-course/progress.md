@@ -149,7 +149,26 @@ Source of truth: `COURSE_MANIFEST.json` (update only with `tools/manifest.py`, a
   audio and studio audio deleted (rebuild with `python tools/build_lesson.py 7 all`,
   `python tools/module.py render 7` and the part join; the voice cache is kept).
 
-## Next: Module 8: Model Context Protocol (MCP) (project: Restricted File Assistant MCP Server)
+## Module 8: Model Context Protocol (MCP): COMPLETED (2026-12-05)
+
+- **English** narration (Kokoro `am_michael`, beginner pacing), English captions. Theme: **Switchboard**
+  (deep plum night, lime signal lights, orange highlights, orchid/sky accents, coral refusals); see the
+  theme register.
+- 8 lessons, one per syllabus topic; full video 1:05:25, 81 chapters, 939 captions. Validation 78/78.
+- Project: Restricted File Assistant (`project/restricted-files/`): named folders (read-only by default),
+  protected names, resolve-then-contain `safe_path`, size/result limits, five tools + `files://` template +
+  rules resource + prompt, refusals as ToolError, audit log, `demo` over real stdio. mcp==2.3.0;
+  52 tests on both protocol eras (2026-07-28 and 2025-11-25); mypy --strict clean.
+- Demos are real runs with the official MCP Python SDK; no API key. The lesson-4 attacker server, the
+  lesson-5 OAuth tokens and the project's `.env` are made up and labelled; the Claude API MCP connector is
+  a labelled sketch.
+- Three-part upload: Part 1 lessons 1-3 (25:15), Part 2 lessons 4-6 (25:10), Part 3 lessons 7-8 (15:01).
+  Part videos and captions in `parts/` (mp4 not in git); packaging in `youtube.md` and
+  `parts/part-N-youtube.md`; ChatGPT prompts in `youtube-chatgpt-prompts.md`.
+- Renders: about 20-30 min per lesson; background commands stop at 2 h, so render in batches of 3-4.
+- `tools/build_lesson.py`: MCP pronunciations added (OAuth, JSON-RPC, stdio, SDK, URI, JWT, uv).
+
+## Next: Module 9: Embeddings and Vector Search (project: Semantic Search Engine)
 
 All scripts follow `TEACHING_STYLE.md` (the learner's brief): What → Why → How → Where → Practice,
 real-life analogies, line-by-line code with dry runs, an interview section, and practice at the end.
